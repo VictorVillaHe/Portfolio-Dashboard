@@ -1,0 +1,1181 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>GBM Portfolio Dashboard</title>
+<script id="hatch-space-target">
+    (() => {
+      const params = new URLSearchParams(location.hash.slice(1));
+      const root = document.documentElement;
+      if (params.get("hatch_target") === "tv") root.dataset.hatchTarget = "tv";
+      const widget = params.get("hatch_view") === "widget";
+      root.dataset.hatchView = widget ? "widget" : "app";
+      if (widget) {
+        root.dataset.hatchWidget = params.get("hatch_widget") || "default";
+        root.dataset.hatchInstance = params.get("hatch_instance") || "";
+        const sizes = ["small", "medium", "large", "watch", "watch_round"];
+        root.dataset.hatchSize = sizes.includes(params.get("hatch_size")) ? params.get("hatch_size") : "small";
+        const style = document.createElement("style");
+        style.textContent = 'html[data-hatch-view="widget"], html[data-hatch-view="widget"] body { background: transparent; }';
+        document.head.prepend(style);
+      }
+    })();
+  </script>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f4f6f5; --surface:#ffffff; --surface2:#eef2f0; --line:#dde5e1;
+  --ink:#0f1f1a; --muted:#5b6b64; --faint:#8a9a93;
+  --green:#0e9f6e; --green-bg:#e3f5ec; --red:#d92d20; --red-bg:#fdecea;
+  --teal:#0b3d2e; --accent:#0e9f6e; --gold:#b7791f;
+  --radius:14px;
+}
+@media (prefers-color-scheme: dark){
+  :root{ --bg:#0c1210; --surface:#141d19; --surface2:#1a2621; --line:#26352e; --ink:#e8f0ec; --muted:#9db0a6; --faint:#6f857a; --green-bg:#123528; --red-bg:#3a1a17; --teal:#0e9f6e; }
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Manrope",system-ui,sans-serif;background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased}
+button,select,input{min-height:36px;font-family:inherit}
+.mono{font-family:"IBM Plex Mono",monospace;font-variant-numeric:tabular-nums}
+.pos{color:var(--green)} .neg{color:var(--red)}
+.wrap{max-width:1180px;margin:0 auto;padding:18px 16px 40px}
+.topbar{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+.topbar h1{font-size:26px;line-height:1.1;margin:0;letter-spacing:-.02em}
+.topbar p{margin:6px 0 0;color:var(--muted);font-size:14px}
+.badge{font-size:12px;font-weight:700;background:var(--surface);border:1px solid var(--line);padding:7px 10px;border-radius:999px;white-space:nowrap}
+.btn{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:8px 14px;font-weight:800;font-size:13px;cursor:pointer}
+.btn.primary{background:var(--teal);color:#fff;border-color:var(--teal)}
+.btnrow{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.hidden{display:none !important}
+.status{margin-top:12px;font-size:14px;line-height:1.5}
+.status.err{color:var(--red);font-weight:700}
+.status.ok{color:var(--green);font-weight:700}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:16px}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:14px}
+.kpi small{display:block;color:var(--muted);font-weight:700;font-size:11px;letter-spacing:.06em;text-transform:uppercase}
+.kpi strong{display:block;font-size:20px;margin-top:6px;letter-spacing:-.02em}
+.kpi span{font-size:12.5px;color:var(--muted)}
+.kpi.hero{background:var(--teal);color:#fff;border-color:var(--teal)}
+.kpi.hero small,.kpi.hero span{color:#bfe8d4}
+.grid2{display:grid;grid-template-columns:1.9fr 1fr;gap:12px;margin-top:12px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:16px}
+.card h2{font-size:15px;margin:0 0 4px}
+.card p.sub{margin:0 0 12px;color:var(--muted);font-size:13px}
+.heat{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.tile{border-radius:12px;padding:12px;min-height:74px;display:flex;flex-direction:column;justify-content:space-between;cursor:pointer;border:2px solid transparent;text-align:left;color:#fff;width:100%}
+.tile.sel{border-color:var(--ink)}
+.tile b{font-size:15px} .tile span{font-size:12px;opacity:.92} .tile em{font-style:normal;font-family:"IBM Plex Mono",monospace;font-weight:600;font-size:14px}
+.tile.lg{grid-column:span 2;min-height:86px}
+.donut-wrap{display:flex;gap:14px;align-items:center}
+.legend{font-size:13px;display:grid;gap:7px}
+.legend i{width:10px;height:10px;border-radius:3px;display:inline-block;margin-right:7px}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th{text-align:left;color:var(--muted);font-size:11px;letter-spacing:.05em;text-transform:uppercase;padding:8px 8px;border-bottom:1px solid var(--line)}
+td{padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+tr:last-child td{border-bottom:none}
+.num{text-align:right;font-family:"IBM Plex Mono",monospace;white-space:nowrap}
+th.num{text-align:right}
+.pill{display:inline-block;font-size:11px;font-weight:800;padding:3px 8px;border-radius:999px;background:var(--surface2)}
+.pill.warn{background:#fef3c7;color:#92400e}
+@media(prefers-color-scheme:dark){.pill.warn{background:#3a2f10;color:#fcd34d}}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.toolbar input,.toolbar select{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:10px;padding:8px 10px;font-size:14px}
+.toolbar input{flex:1;min-width:180px}
+.scroll{overflow-x:auto}
+.tabs{display:flex;gap:6px;margin-top:18px;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:5px;width:fit-content;max-width:100%;flex-wrap:wrap}
+.tabs button{border:0;background:transparent;border-radius:999px;padding:9px 18px;font-weight:800;font-size:14px;cursor:pointer;color:var(--muted);display:flex;align-items:center;gap:8px}
+.tabs button.active{background:var(--teal);color:#fff}
+.tabs button .cnt{font-size:11px;background:rgba(0,0,0,.12);padding:2px 7px;border-radius:999px;font-family:"IBM Plex Mono",monospace}
+.tabs button.active .cnt{background:rgba(255,255,255,.22)}
+.view{display:none}.view.active{display:block}
+.op-head{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-top:18px}
+.op-head h2{font-size:22px;margin:0;letter-spacing:-.02em}
+.op-head p{margin:6px 0 0;color:var(--muted);font-size:13.5px;max-width:680px;line-height:1.5}
+.op-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:14px}
+.op-break{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
+.chip-row{display:flex;gap:6px;flex-wrap:wrap}
+.chip{font-size:12px;font-weight:700;border:1px solid var(--line);background:var(--surface2);border-radius:999px;padding:6px 10px;cursor:pointer}
+.chip.active{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+@media(max-width:900px){.op-kpis{grid-template-columns:repeat(2,1fr)}.op-break{grid-template-columns:1fr}}
+.detail{background:var(--surface2);border-radius:12px;padding:14px;margin-top:12px}
+.detail-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.detail-grid div small{display:block;color:var(--muted);font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em}
+.detail-grid div b{font-size:15px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
+.op-selector{margin-top:14px;display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap}
+.op-selector .sel-left{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.op-selector label{font-size:12px;font-weight:800;letter-spacing:.07em;color:var(--muted);text-transform:uppercase;display:block;margin-bottom:6px}
+.op-selector select{border:1px solid var(--line);background:var(--surface2);color:var(--ink);border-radius:10px;padding:9px 12px;font-size:15px;font-weight:800;min-width:190px;cursor:pointer}
+.sel-icon{width:40px;height:40px;border-radius:10px;background:var(--surface2);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;font-size:18px}
+.sum7{display:grid;grid-template-columns:repeat(7,1fr);gap:10px;margin-top:12px}
+.sum-card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:14px}
+.sum-card small{display:block;color:var(--muted);font-weight:700;font-size:12px;margin-bottom:8px}
+.sum-card strong{display:block;font-size:19px;letter-spacing:-.02em}
+.sum-card .subpct{display:block;font-size:15px;font-weight:800;margin-top:2px}
+.buy-c{color:#2563eb}.sell-c{color:#e11d48}
+@media(prefers-color-scheme:dark){.buy-c{color:#60a5fa}.sell-c{color:#fb7185}}
+.chart-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+.axis-badge{font-size:12.5px;border:1px solid var(--line);background:var(--surface2);border-radius:8px;padding:7px 11px;white-space:nowrap}
+.axis-badge b{color:var(--green)}
+.chart-box{margin-top:8px}
+.chart-box svg{width:100%;height:auto;display:block}
+.hist-table td.buy-cell{background:rgba(37,99,235,.07);font-weight:700}
+.hist-table td.sell-cell{background:rgba(225,29,72,.07);font-weight:700}
+@media(max-width:1100px){.sum7{grid-template-columns:repeat(4,1fr)}}
+@media(max-width:640px){.sum7{grid-template-columns:repeat(2,1fr)}.sum-card strong{font-size:17px}
+  .hist-table thead{display:none}
+  .hist-table,.hist-table tbody,.hist-table tr,.hist-table td{display:block;width:100%}
+  .hist-table tr{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:10px;background:var(--surface)}
+  .hist-table td{border-bottom:none;padding:4px 0;display:flex;justify-content:space-between;gap:14px;text-align:right}
+  .hist-table td::before{content:attr(data-l);font-size:11px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);text-align:left;padding-top:2px}
+  .hist-table td:first-child{font-weight:800}
+}
+footer{color:var(--muted);font-size:12.5px;margin-top:16px;line-height:1.5}
+a{color:var(--accent);font-weight:700}
+@media(max-width:900px){.kpis{grid-template-columns:repeat(2,1fr)}.kpi.hero{grid-column:span 2}.grid2,.two{grid-template-columns:1fr}.heat{grid-template-columns:repeat(2,1fr)}.detail-grid{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:520px){.topbar h1{font-size:22px} td,th{padding:8px 6px} table{font-size:12.5px}}
+/* widget */
+#widget{display:none}
+html[data-hatch-view="widget"] #app{display:none}
+html[data-hatch-view="widget"] #widget{display:flex}
+#widget{width:100%;height:100vh;align-items:center;justify-content:center;padding:10px}
+.wcard{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px;width:100%;max-width:360px}
+.wcard small{color:var(--muted);font-weight:800;font-size:11px;letter-spacing:.06em;text-transform:uppercase}
+.wcard .big{font-size:28px;font-weight:800;letter-spacing:-.03em}
+html[data-hatch-size="small"] .wcard .hideS{display:none}
+html[data-hatch-size="small"] #widget{padding:4px}
+html[data-hatch-size="small"] .wcard{padding:10px 12px}
+html[data-hatch-size="small"] .wcard .big{font-size:21px;line-height:1.15}
+html[data-hatch-size="small"] .wcard small{font-size:10px}
+html[data-hatch-size="watch"] body,html[data-hatch-size="watch_round"] body{background:#000}
+.login input{width:100%;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:10px;padding:10px 12px;font-size:14px}
+</style>
+</head>
+<body>
+<div id="app" class="wrap">
+  <div class="topbar">
+    <div>
+      <h1>Portafolio GBM</h1>
+      <p>Conecta tu hoja de Google Sheets para ver tu portafolio. Los precios vienen de tu hoja; con tu llave de Finnhub (opcional) se actualizan en vivo.</p>
+    </div>
+    <div class="btnrow hidden" id="sessionBtns">
+      <button class="btn" id="refreshBtn" type="button">Actualizar datos</button>
+      <button class="btn" id="changeSheetBtn" type="button">Cambiar hoja</button>
+      <button class="btn" id="logoutBtn" type="button">Cerrar sesión</button>
+    </div>
+  </div>
+
+  <div class="status" id="status" aria-live="polite"></div>
+
+  <section class="card login" id="loginPanel" style="margin-top:12px">
+    <h2>Conecta tu hoja</h2>
+    <p class="sub">Esta app lee tu hoja «Registro de Órdenes GBM» con tu cuenta de Google (solo lectura). Pega la URL de la hoja o su ID; se guarda en este navegador para pedirla una sola vez.</p>
+    <label for="sheetInput" style="font-size:12px;font-weight:800;letter-spacing:.07em;color:var(--muted);text-transform:uppercase;display:block;margin-bottom:6px">URL o ID de tu hoja</label>
+    <input id="sheetInput" type="text" placeholder="Pega la URL de tu hoja o su ID (p. ej. 1aBcDeFgHiJkLmNoP…)" autocomplete="off" spellcheck="false" />
+    <p class="sub" id="savedHint" style="margin-top:8px"></p>
+    <div class="btnrow" style="margin-top:10px">
+      <button class="btn primary" id="connectBtn" type="button">Conectar con Google</button>
+    </div>
+    <p class="sub" style="margin:10px 0 0">La app solo pide permiso de lectura de hojas de cálculo. Si tu sesión caduca, vuelve a pulsar «Conectar con Google».</p>
+
+    <h2 style="margin-top:18px">Precios en vivo (opcional)</h2>
+    <p class="sub">Gratis en <a href="https://finnhub.io/register" target="_blank" rel="noopener">finnhub.io/register</a>: crea tu cuenta y copia tu API Key. Sirve para traer cotizaciones en vivo; 60 llamadas por minuto, suficiente para ~22 emisoras al cargar. Es opcional: sin llave la app usa los precios de tu hoja. Tu llave solo se guarda en TU navegador, nunca sale de ahí ni se sube al repo.</p>
+    <label for="finnhubInput" style="font-size:12px;font-weight:800;letter-spacing:.07em;color:var(--muted);text-transform:uppercase;display:block;margin-bottom:6px">API Key de Finnhub (opcional)</label>
+    <input id="finnhubInput" type="password" placeholder="Pega aquí tu API Key de Finnhub" autocomplete="off" spellcheck="false" />
+    <div class="btnrow" style="margin-top:10px">
+      <button class="btn" id="saveFinnhubBtn" type="button">Guardar llave</button>
+      <span class="sub" id="finnhubSavedHint" style="margin:0"></span>
+    </div>
+  </section>
+
+  <div id="dashboard" class="hidden">
+  <div class="card" id="finnhubSettings" style="margin-top:12px;padding:10px 14px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+    <label for="finnhubInput2" style="font-size:12px;font-weight:800;letter-spacing:.06em;color:var(--muted);text-transform:uppercase">Finnhub (opcional)</label>
+    <input id="finnhubInput2" type="password" placeholder="API Key de Finnhub" autocomplete="off" spellcheck="false" style="flex:1;min-width:180px;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:10px;padding:8px 10px;font-size:14px" />
+    <button class="btn" id="saveFinnhubBtn2" type="button">Guardar llave</button>
+    <button class="btn" id="removeFinnhubBtn2" type="button">Quitar llave</button>
+    <span class="sub" id="finnhubHint2" style="margin:0"></span>
+  </div>
+  <div style="margin-top:12px"><span class="badge" id="priceSourceBadge">Precios: Hoja</span></div>
+  <nav class="tabs" aria-label="Hojas del dashboard">
+    <button id="tab-resumen" class="active" data-view="resumen">Resumen</button>
+    <button id="tab-operaciones" data-view="operaciones">Operaciones <span class="cnt" id="tabOpsCnt">0</span></button>
+  </nav>
+
+  <div id="view-resumen" class="view active">
+  <section class="kpis" aria-label="Resumen">
+    <div class="kpi hero"><small>Patrimonio total</small><strong class="mono" id="kTotal">—</strong><span id="kTotalSub">Acciones + liquidez</span></div>
+    <div class="kpi"><small>En acciones</small><strong class="mono" id="kStocks">—</strong><span id="kStocksSub">—</span></div>
+    <div class="kpi"><small>Liquidez</small><strong class="mono" id="kCash">—</strong><span id="kCashSub">—</span></div>
+    <div class="kpi"><small>Ganancia neta real</small><strong class="mono" id="kGain">—</strong><span id="kGainSub">—</span></div>
+  </section>
+
+  <div class="grid2">
+    <section class="card">
+      <h2>Heatmap de posiciones</h2>
+      <p class="sub">Color = rendimiento por emisora (columna Rendimiento % de «Acciones Activas»). Toca una emisora para ver su detalle abajo.</p>
+      <div class="heat" id="heat"></div>
+      <div class="detail" id="detail"></div>
+    </section>
+
+    <section class="card">
+      <h2>Distribución</h2>
+      <p class="sub">Cómo está repartido tu patrimonio hoy.</p>
+      <div class="donut-wrap">
+        <div id="donutBox"></div>
+        <div class="legend" id="donutLegend"></div>
+      </div>
+      <h2 style="margin-top:18px">Tipo de cambio USD/MXN</h2>
+      <p class="sub" style="margin-bottom:8px">Precio actual <b class="mono" id="fxCurrent">—</b>. Variación por periodo (valores históricos de tu pestaña Calc_Data):</p>
+      <table>
+        <thead><tr><th>Periodo</th><th class="num">Precio ref.</th><th class="num">Variación</th></tr></thead>
+        <tbody id="fxBody"></tbody>
+      </table>
+    </section>
+  </div>
+
+  <section class="card" style="margin-top:12px">
+    <h2>Posiciones activas</h2>
+    <p class="sub">Precio promedio, precio actual y rendimiento sin realizar, tal como están en «Acciones Activas».</p>
+    <div class="scroll"><table id="posTable">
+      <thead><tr><th>Emisora</th><th class="num">Títulos</th><th class="num">P. promedio</th><th class="num">P. actual</th><th class="num">Valor mercado</th><th class="num">Gan./Pérd.</th><th class="num">Rend.</th><th class="num">Peso*</th><th>Alerta</th></tr></thead>
+      <tbody></tbody>
+    </table></div>
+    <p class="sub" style="margin:8px 0 0">* Peso dentro del valor en acciones, recalculado sobre el valor de mercado.</p>
+  </section>
+
+  <div class="two">
+    <section class="card">
+      <h2>Movimientos de efectivo</h2>
+      <p class="sub" id="cashSub">Depósitos y retiros de tu pestaña Movimientos de Efectivo.</p>
+      <div class="scroll"><table><thead><tr><th>Fecha</th><th>Tipo</th><th class="num">Monto</th><th>Cuenta</th></tr></thead><tbody id="cashBody"></tbody></table></div>
+    </section>
+
+    <section class="card">
+      <h2>Dividendos estimados</h2>
+      <p class="sub" id="divSub">Totales de tu pestaña Dividendos.</p>
+      <div class="scroll"><table>
+        <thead><tr><th>Emisora</th><th>Frecuencia</th><th class="num">Yield</th><th>Meses de pago</th></tr></thead>
+        <tbody id="divBody"></tbody>
+      </table></div>
+    </section>
+  </div>
+  </div><!-- /view-resumen -->
+
+  <div id="view-operaciones" class="view">
+    <div class="op-head">
+      <div>
+        <h2>Operaciones</h2>
+        <p>Vista por emisora, igual que el <b>Dashboard de Operaciones</b> original: elige una emisora y aquí ves su resumen, la ejecución histórica por semana y su historial completo de órdenes.</p>
+      </div>
+    </div>
+
+    <section class="card op-selector" aria-label="Selector de emisora">
+      <div class="sel-left">
+        <div class="sel-icon" aria-hidden="true"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"></circle><path d="M15.5 15.5 21 21"></path></svg></div>
+        <div>
+          <label for="emisoraSel">Selecciona emisora para analizar</label>
+          <select id="emisoraSel" aria-label="Selecciona emisora para analizar"></select>
+        </div>
+      </div>
+    </section>
+
+    <section class="sum7" aria-label="Resumen de la emisora">
+      <div class="sum-card"><small>Comprados</small><strong class="mono" id="sComprados">—</strong></div>
+      <div class="sum-card"><small>Vendidos</small><strong class="mono" id="sVendidos">—</strong></div>
+      <div class="sum-card"><small>Posición Neta</small><strong class="mono" id="sPosicion">—</strong></div>
+      <div class="sum-card"><small>Costo Prom. Compra</small><strong class="mono buy-c" id="sCostoProm">—</strong></div>
+      <div class="sum-card"><small>Precio Prom. Venta</small><strong class="mono sell-c" id="sPrecioProm">—</strong></div>
+      <div class="sum-card"><small>Total Invertido</small><strong class="mono" id="sInvertido">—</strong></div>
+      <div class="sum-card"><small>Ganancia Realizada</small><strong class="mono" id="sGanancia">—</strong><span class="subpct mono" id="sGananciaPct"></span></div>
+    </section>
+
+    <section class="card" style="margin-top:12px">
+      <div class="chart-head">
+        <div>
+          <h2>Ejecución Histórica: Precios Netos de Compra vs. Venta</h2>
+          <p class="sub" style="margin-bottom:0">Escala vertical auto-ajustada al rango exacto de la acción para máxima visibilidad</p>
+        </div>
+        <div class="axis-badge">Eje X:&nbsp;<b>Semana (YYWW)</b></div>
+      </div>
+      <div class="chart-box" id="execChart"></div>
+    </section>
+
+    <section class="card" style="margin-top:12px">
+      <div class="chart-head">
+        <h2>Historial Completo de Órdenes</h2>
+        <span class="sub" id="ordCount" style="margin:0"></span>
+      </div>
+      <p class="sub">Solo las órdenes de la emisora elegida, en orden cronológico (comisión ya incluida en los precios netos).</p>
+      <div><table class="hist-table">
+        <thead><tr><th>Fecha y hora</th><th>Semana</th><th>Tipo</th><th class="num">Títulos</th><th class="num">Precio nominal</th><th class="num">Comisión</th><th class="num" style="color:#2563eb">P. Neto Compra (+Com)</th><th class="num" style="color:#e11d48">P. Neto Venta (−Com)</th><th class="num">Importe total</th></tr></thead>
+        <tbody id="ordBody"></tbody>
+      </table></div>
+    </section>
+
+    <div class="op-break">
+      <section class="card">
+        <h2>Operaciones por emisora</h2>
+        <p class="sub">Cuántas veces operaste cada emisora en el historial completo y cuánto volumen movió.</p>
+        <div class="scroll"><table><thead><tr><th>Emisora</th><th class="num">Ops</th><th class="num">Compras</th><th class="num">Ventas</th><th class="num">Volumen</th></tr></thead><tbody id="byEmisora"></tbody></table></div>
+      </section>
+      <section class="card">
+        <h2>Actividad por fecha</h2>
+        <p class="sub">Días con más movimiento.</p>
+        <div class="scroll"><table><thead><tr><th>Fecha</th><th class="num">Ops</th><th class="num">Compras</th><th class="num">Ventas</th><th class="num">Volumen del día</th></tr></thead><tbody id="byDate"></tbody></table></div>
+      </section>
+    </div>
+  </div><!-- /view-operaciones -->
+
+  <footer>
+    Fuente: tu hoja «Registro de Órdenes GBM» en Google Sheets, leída con tu cuenta de Google (solo lectura). Los precios vienen de la hoja; si guardaste tu llave de Finnhub, las cotizaciones en vivo reemplazan los precios de la hoja en el Resumen (ver distintivo «Precios» arriba). Esta app no se conecta en vivo a GBM. Para actualizarla, actualiza la hoja y pulsa «Actualizar datos».
+  </footer>
+  </div><!-- /dashboard -->
+</div>
+
+<section id="widget" aria-label="Resumen del portafolio">
+  <div class="wcard">
+    <small>Portafolio GBM</small>
+    <div class="big mono" id="wTotal">Sin datos</div>
+    <div id="wGain" style="color:var(--muted)">Conecta tu hoja para ver tu portafolio.</div>
+    <div class="hideS" id="wDetail" style="margin-top:8px;font-size:13px;color:var(--muted)"></div>
+  </div>
+</section>
+<script>
+// Pon aquí tu Client ID de Google Cloud (OAuth 2.0, tipo "Aplicación web").
+// Origen de JavaScript autorizado: https://victorvillahe.github.io
+const GOOGLE_CLIENT_ID = 'TU_CLIENT_ID_AQUI'; // <-- el usuario pone aquí su Client ID de Google Cloud (origen https://victorvillahe.github.io)
+
+// Rangos leídos de la hoja con un solo batchGet (Sheets API v4, solo lectura).
+// La pestaña "Dashboard de Operaciones" NO se lee: es una vista filtrada de los
+// mismos datos; la vista por emisora se calcula aquí desde Órdenes.
+const RANGES = [
+  'Dashboard!A1:K28',
+  'Acciones Activas!A1:L24',
+  'Órdenes!A1:L300',
+  'Movimientos de Efectivo!A1:F100',
+  'Dividendos!A1:G13',
+  'Calc_Data!A1:T16'
+];
+const SHEET_SCOPE = 'https://www.googleapis.com/auth/spreadsheets.readonly';
+const SHEET_ID_KEY = 'gbm_sheet_id';
+// Precios en vivo (opcional) con Finnhub. La llave vive SOLO en el navegador
+// de cada usuario (localStorage); nunca se sube al repo ni se registra en
+// consola. Sin llave, la app usa los precios de la hoja.
+const FINNHUB_KEY = 'gbm_finnhub_key';
+const FINNHUB_URL = 'https://finnhub.io/api/v1/quote';
+const FINNHUB_CONCURRENCY = 5;
+const FX_LABELS = ['Ayer', '1 semana', '1 mes', '3 meses', '6 meses', '1 año'];
+const DONUT_COLORS = ['#0e9f6e', '#2563eb', '#7c3aed', '#e11d48', '#d97706', '#94a3b8'];
+
+// ---- Estado (arranca vacío: sin datos hasta conectar la hoja) ----
+var STOCKS = [];      // posiciones activas, desde Acciones Activas
+var TOT = 0;          // valor total en acciones (suma de valores de mercado)
+var ORDERS = [];      // [fecha, emisora, tipo, títulos, precio, importe, contrato, hora, montoComisión|null]
+var CASH = [];        // [fecha, tipo, monto, cuenta, banco, concepto]
+var DIVS = [];        // {em, freq, yield, months, annualPerShare, annualTotal}
+var DIV_TOTAL = 0;    // total anual de dividendos (fila 13 de Dividendos)
+var FXHIST = [];      // 6 valores históricos de Calc_Data (T2:T7)
+var KPI = { total: 0, stocks: 0, cash: 0, gain: 0, fx: 0, subs: {} };
+var SHEET_KPI = { total: 0, stocks: 0, cash: 0, gain: 0, fx: 0, subs: {} }; // KPIs tal como vienen de la hoja (respaldo si no hay precios en vivo)
+var PRICE_SOURCE = { mode: 'hoja', time: null, live: 0, total: 0 }; // mode: 'vivo' | 'mixto' | 'hoja'
+var NETO_APORTADO = 0;
+var selected = '';
+var tokenClient = null;
+var accessToken = null;
+
+// ---- Parseo robusto (la API devuelve valores con formato) ----
+function parseNum(v){
+  if (v === null || v === undefined || v === '') return 0;
+  if (typeof v === 'number') return isNaN(v) ? 0 : v;
+  var s = String(v).replace(/\u2212/g, '-').replace(/[$,\s]/g, '');
+  if (s === '' || s === '-') return 0;
+  var n = parseFloat(s);
+  return isNaN(n) ? 0 : n;
+}
+function parsePct(v){
+  // Acepta "4.50%", 0.045, "−8.46%", "-8.46%". Devuelve número en %.
+  // Un número (o texto sin %) menor que 1 es fracción decimal: se multiplica por 100.
+  if (v === null || v === undefined || v === '') return 0;
+  if (typeof v === 'number'){
+    if (v !== 0 && Math.abs(v) < 1) return v * 100;
+    return v;
+  }
+  var s = String(v).replace(/\u2212/g, '-').trim();
+  if (s === '') return 0;
+  if (s.charAt(s.length - 1) === '%'){
+    var n = parseFloat(s.slice(0, -1).replace(/[$,\s]/g, ''));
+    return isNaN(n) ? 0 : n;
+  }
+  var n2 = parseFloat(s.replace(/[$,\s]/g, ''));
+  if (isNaN(n2)) return 0;
+  if (n2 !== 0 && Math.abs(n2) < 1) return n2 * 100;
+  return n2;
+}
+function cell(g, r, c){
+  return (g && g[r] && g[r][c] !== undefined && g[r][c] !== null) ? String(g[r][c]) : '';
+}
+function mxn(n){ return (n < 0 ? '-$' : '$') + Math.abs(n).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+function mxn4(n){ return (n < 0 ? '-$' : '$') + Math.abs(n).toLocaleString('es-MX', { minimumFractionDigits: 4, maximumFractionDigits: 4 }); }
+function pct(n){ return (n > 0 ? '+' : '') + n.toFixed(2) + '%'; }
+function heatColor(v){
+  if (v >= 5) return '#0b7a4b'; if (v >= 2) return '#0e9f6e'; if (v > 0) return '#3cb179';
+  if (v === 0) return '#64748b'; if (v > -2) return '#e0655a'; if (v > -5) return '#d92d20'; return '#a1160c';
+}
+function isoWeekYYWW(fechaStr){
+  var p = fechaStr.split('-'); if (p.length !== 3) return '';
+  var d = new Date(parseInt(p[0]), parseInt(p[1]) - 1, parseInt(p[2])); if (isNaN(d.getTime())) return '';
+  var target = new Date(d.valueOf()); var dayNr = (d.getDay() + 6) % 7; target.setDate(target.getDate() - dayNr + 3);
+  var firstThu = target.valueOf(); target.setMonth(0, 1); if (target.getDay() !== 4) target.setMonth(0, 1 + ((4 - target.getDay()) + 7) % 7);
+  var week = 1 + Math.ceil((firstThu - target) / 604800000);
+  return d.getFullYear().toString().slice(-2) + (week < 10 ? '0' + week : week);
+}
+
+// ---- UI de estado / pantallas ----
+function setStatus(msg, isErr){
+  var el = document.getElementById('status');
+  el.textContent = msg || '';
+  el.className = 'status' + (isErr ? ' err' : (msg ? ' ok' : ''));
+}
+function showDashboard(){
+  document.getElementById('loginPanel').classList.add('hidden');
+  document.getElementById('dashboard').classList.remove('hidden');
+  document.getElementById('sessionBtns').classList.remove('hidden');
+}
+function showLoginPanel(){
+  document.getElementById('loginPanel').classList.remove('hidden');
+  document.getElementById('dashboard').classList.add('hidden');
+  document.getElementById('sessionBtns').classList.add('hidden');
+}
+function extractSheetId(raw){
+  var s = (raw || '').trim();
+  if (!s) return '';
+  var m = s.match(/\/d\/([A-Za-z0-9-_]+)/);
+  if (m) return m[1];
+  if (/^[A-Za-z0-9-_]{10,}$/.test(s)) return s;
+  return '';
+}
+function currentSheetId(){
+  return extractSheetId(document.getElementById('sheetInput').value) || localStorage.getItem(SHEET_ID_KEY) || '';
+}
+
+// ---- Google Identity Services + Sheets API v4 ----
+function gisReady(){ return !!(window.google && google.accounts && google.accounts.oauth2); }
+function ensureTokenClient(){
+  if (tokenClient) return true;
+  if (!gisReady()){ setStatus('La librería de Google aún no cargó. Espera unos segundos y vuelve a intentarlo.', true); return false; }
+  if (GOOGLE_CLIENT_ID === 'TU_CLIENT_ID_AQUI'){
+    setStatus('Falta tu Client ID de Google Cloud: abre este archivo y ponlo en la constante GOOGLE_CLIENT_ID al inicio del script.', true);
+    return false;
+  }
+  tokenClient = google.accounts.oauth2.initTokenClient({
+    client_id: GOOGLE_CLIENT_ID,
+    scope: SHEET_SCOPE,
+    callback: function(resp){
+      if (resp && resp.access_token){ accessToken = resp.access_token; fetchSheet(); }
+      else { setStatus('No se pudo obtener el acceso de Google. Vuelve a intentarlo.', true); }
+    }
+  });
+  return true;
+}
+function requestAccess(forceConsent){
+  if (!ensureTokenClient()) return;
+  tokenClient.requestAccessToken(forceConsent ? { prompt: 'consent' } : { prompt: '' });
+}
+async function fetchSheet(){
+  if (!accessToken){ setStatus('Conecta con Google para leer tu hoja.', true); return; }
+  var id = currentSheetId();
+  if (!id){ setStatus('Pega la URL o el ID de tu hoja de Google Sheets.', true); return; }
+  setStatus('Cargando…');
+  var url = 'https://sheets.googleapis.com/v4/spreadsheets/' + encodeURIComponent(id) +
+    '/values:batchGet?ranges=' + RANGES.map(encodeURIComponent).join('&ranges=') + '&majorDimension=ROWS';
+  try {
+    var res = await fetch(url, { headers: { Authorization: 'Bearer ' + accessToken } });
+    if (res.status === 401){
+      accessToken = null;
+      setStatus('Tu sesión de Google expiró. Vuelve a pulsar «Conectar con Google».', true);
+      showLoginPanel();
+      return;
+    }
+    if (res.status === 404){ setStatus('No se encontró esa hoja. Revisa el ID o la URL y que la hoja exista.', true); return; }
+    if (res.status === 403){ setStatus('Google no permite leer esa hoja con esta cuenta. Comprueba que la hoja sea tuya o esté compartida con tu cuenta de Google.', true); return; }
+    if (!res.ok){ setStatus('Google devolvió un error (' + res.status + '). Vuelve a intentarlo.', true); return; }
+    var data = await res.json();
+    applyData(data.valueRanges || []);
+    setStatus('');
+    showDashboard();
+  } catch (e){
+    setStatus('No se pudo conectar con Google Sheets. Revisa tu conexión y vuelve a intentarlo.', true);
+  }
+}
+function rangeValues(vr, name){
+  for (var i = 0; i < vr.length; i++){
+    // La API puede devolver el nombre entre comillas simples ('Acciones Activas'!A1:L24).
+    var r = (vr[i].range || '').replace(/^'/, '');
+    if (r.indexOf(name) === 0) return vr[i].values || [];
+  }
+  return [];
+}
+function applyData(vr){
+  parseDashboard(rangeValues(vr, 'Dashboard'));
+  parseActivas(rangeValues(vr, 'Acciones Activas'));
+  parseOrders(rangeValues(vr, 'Órdenes'));
+  parseCash(rangeValues(vr, 'Movimientos de Efectivo'));
+  parseDividends(rangeValues(vr, 'Dividendos'));
+  parseCalc(rangeValues(vr, 'Calc_Data'));
+  loadAll();
+  // Capa en vivo (opcional): si hay llave Finnhub, las cotizaciones
+  // reemplazan los precios de la hoja en el Resumen. Sin llave o si falla,
+  // todo sigue con los precios de la hoja.
+  fetchLiveQuotes();
+}
+
+// ---- Mapeo de datos (rangos verificados contra la hoja) ----
+// Dashboard!A1:K28: KPIs en celdas fijas (B3, D3, F3, H3, J3; subtextos B4, D4, F4, H4).
+function parseDashboard(g){
+  KPI.total = parseNum(cell(g, 2, 1));
+  KPI.stocks = parseNum(cell(g, 2, 3));
+  KPI.cash = parseNum(cell(g, 2, 5));
+  KPI.gain = parseNum(cell(g, 2, 7));
+  KPI.fx = parseNum(cell(g, 2, 9));
+  KPI.subs = { b4: cell(g, 3, 1), d4: cell(g, 3, 3), f4: cell(g, 3, 5), h4: cell(g, 3, 7) };
+  SHEET_KPI = { total: KPI.total, stocks: KPI.stocks, cash: KPI.cash, gain: KPI.gain, fx: KPI.fx, subs: KPI.subs };
+}
+// Acciones Activas!A1:L24: A Emisora, B Ticker, C Títulos, D P. Prom. Compra,
+// E Total Invertido, F Precio Actual, G Valor de Mercado, H Gan./Pérd.,
+// I Rendimiento %, J Ponderación, K Alerta, L Estrategia/Contrato.
+// Se excluye la fila "Liquidez en Efectivo" y las emisoras con 0 títulos.
+function parseActivas(g){
+  STOCKS = [];
+  TOT = 0;
+  for (var i = 1; i < g.length; i++){
+    var row = g[i] || [];
+    var em = (row[0] === undefined || row[0] === null) ? '' : String(row[0]).trim();
+    if (!em) continue;
+    if (em.toLowerCase().indexOf('liquidez') >= 0) continue;
+    var tit = parseNum(row[2]);
+    if (tit === 0) continue;
+    var s = {
+      em: em, tk: (row[1] === undefined || row[1] === null) ? '' : String(row[1]).trim(),
+      tit: tit, avg: parseNum(row[3]), invested: parseNum(row[4]), price: parseNum(row[5]),
+      vm: parseNum(row[6]), pl: parseNum(row[7]), rend: parsePct(row[8]),
+      pond: parsePct(row[9]),
+      alert: (row[10] === undefined || row[10] === null) ? '' : String(row[10]).trim(),
+      strat: (row[11] === undefined || row[11] === null) ? '' : String(row[11]).trim(),
+      live: false
+    };
+    // Valores de la hoja, guardados como respaldo: si la cotización en vivo
+    // de esta emisora falla, se vuelve a estos sin tocar las demás.
+    s.sheetPrice = s.price; s.sheetVm = s.vm; s.sheetPl = s.pl;
+    s.sheetRend = s.rend; s.sheetPond = s.pond;
+    STOCKS.push(s);
+    TOT += s.vm;
+  }
+  STOCKS.sort(function(a, b){ return b.vm - a.vm; });
+  if (STOCKS.length) selected = STOCKS[0].em;
+}
+// Órdenes!A1:L300: A Fecha, B Hora, C Emisora, D Tipo, E Títulos, F Precio,
+// G Importe, H Comisión, I Monto Comisión, J ID Orden, K Contrato, L Estatus.
+// P. Neto y YYWW se calculan en cliente (ver comDe / pNetoCompraDe / isoWeekYYWW).
+function parseOrders(g){
+  ORDERS = [];
+  for (var i = 1; i < g.length; i++){
+    var row = g[i] || [];
+    var fecha = (row[0] === undefined || row[0] === null) ? '' : String(row[0]).trim();
+    var em = (row[2] === undefined || row[2] === null) ? '' : String(row[2]).trim();
+    if (!fecha || !em) continue;
+    var tipo = (row[3] === undefined || row[3] === null) ? '' : String(row[3]).trim();
+    var rawCom = (row[8] === undefined || row[8] === null) ? '' : String(row[8]).trim();
+    ORDERS.push([
+      fecha, em, tipo, parseNum(row[4]), parseNum(row[5]), parseNum(row[6]),
+      (row[10] === undefined || row[10] === null) ? '' : String(row[10]).trim(),
+      (row[1] === undefined || row[1] === null) ? '' : String(row[1]).trim(),
+      rawCom === '' ? null : parseNum(row[8])
+    ]);
+  }
+}
+// Movimientos de Efectivo!A1:F100: A Fecha, B Tipo, C Monto, D Estrategia/Cuenta,
+// E Banco/Destino, F Concepto. Neto aportado = suma excluyendo "Transferencia Interna".
+function parseCash(g){
+  CASH = [];
+  NETO_APORTADO = 0;
+  for (var i = 1; i < g.length; i++){
+    var row = g[i] || [];
+    var fecha = (row[0] === undefined || row[0] === null) ? '' : String(row[0]).trim();
+    var tipo = (row[1] === undefined || row[1] === null) ? '' : String(row[1]).trim();
+    if (!fecha && !tipo) continue;
+    var monto = parseNum(row[2]);
+    CASH.push([
+      fecha, tipo, monto,
+      (row[3] === undefined || row[3] === null) ? '' : String(row[3]).trim(),
+      (row[4] === undefined || row[4] === null) ? '' : String(row[4]).trim(),
+      (row[5] === undefined || row[5] === null) ? '' : String(row[5]).trim()
+    ]);
+    if (tipo.toLowerCase().indexOf('transferencia interna') < 0) NETO_APORTADO += monto;
+  }
+}
+// Dividendos!A1:G13: A Emisora, B Títulos, C Frecuencia, D Yield, E Div. anual
+// por acción, F Div. anual total, G Meses de pago. Total en fila 13 (F13).
+// D mezcla "%" y decimales: parsePct lo normaliza. B puede venir vacío: no se usa.
+function parseDividends(g){
+  DIVS = [];
+  DIV_TOTAL = 0;
+  for (var i = 1; i < g.length; i++){
+    var row = g[i] || [];
+    // Fila 13 = total (F13), aunque su columna A venga vacía o con otro rótulo.
+    if (i === 12){ DIV_TOTAL = parseNum(row[5]); continue; }
+    var em = (row[0] === undefined || row[0] === null) ? '' : String(row[0]).trim();
+    if (!em) continue;
+    if (em.toLowerCase().indexOf('total') >= 0){ DIV_TOTAL = parseNum(row[5]); continue; }
+    DIVS.push({
+      em: em,
+      freq: (row[2] === undefined || row[2] === null) ? '' : String(row[2]).trim(),
+      yield: parsePct(row[3]),
+      annualPerShare: parseNum(row[4]),
+      annualTotal: parseNum(row[5]),
+      months: (row[6] === undefined || row[6] === null) ? '' : String(row[6]).trim()
+    });
+  }
+  if (!DIV_TOTAL){
+    DIVS.forEach(function(d){ DIV_TOTAL += d.annualTotal; });
+  }
+}
+// Calc_Data!A1:T16: solo T2:T7 (6 valores históricos, sin fecha). El USD/MXN
+// actual es Dashboard!J3, NO Calc_Data.
+function parseCalc(g){
+  FXHIST = [];
+  for (var i = 1; i <= 6; i++){
+    FXHIST.push(parseNum(cell(g, i, 19)));
+  }
+}
+
+// ---- Precios en vivo (Finnhub, opcional) ----
+// La llave vive solo en localStorage del navegador de cada usuario. Nunca se
+// escribe en consola ni en mensajes de error. Sin llave (o si la consulta
+// falla por emisora), esa emisora usa su precio de la hoja (columna F).
+function getFinnhubKey(){
+  try { return (localStorage.getItem(FINNHUB_KEY) || '').trim(); } catch (e){ return ''; }
+}
+function finnhubSymbol(s){
+  var tk = (s.tk || '').trim();
+  var isBmv = /^BMV:/i.test(tk);
+  var base = tk.replace(/^[^:]+:/, '').trim();
+  base = base.replace(/\*/g, '').trim();
+  if (!base) base = (s.em || '').replace(/\*/g, '').trim();
+  if (isBmv && base && base.slice(-3).toUpperCase() !== '.MX') base += '.MX';
+  return { symbol: base, isBmv: isBmv };
+}
+function renderPriceSource(){
+  var el = document.getElementById('priceSourceBadge');
+  if (!el) return;
+  if (PRICE_SOURCE.mode === 'vivo' || PRICE_SOURCE.mode === 'mixto'){
+    var d = PRICE_SOURCE.time;
+    // HH:MM en 24 h (hora local); toLocaleTimeString varía por navegador
+    // ("08:00 a. m."), así que se forma a mano para que siempre sea HH:MM.
+    var hhmm = d
+      ? String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0')
+      : '';
+    el.textContent = (PRICE_SOURCE.mode === 'vivo' ? 'Precios: En vivo · ' : 'Precios: Mixto · ') + hhmm;
+  } else {
+    el.textContent = 'Precios: Hoja';
+  }
+}
+function restoreSheetPrices(){
+  STOCKS.forEach(function(s){
+    s.live = false;
+    s.price = s.sheetPrice; s.vm = s.sheetVm; s.pl = s.sheetPl;
+    s.rend = s.sheetRend; s.pond = s.sheetPond;
+  });
+  TOT = 0;
+  STOCKS.forEach(function(s){ TOT += s.vm; });
+  KPI.total = SHEET_KPI.total; KPI.stocks = SHEET_KPI.stocks;
+  KPI.cash = SHEET_KPI.cash; KPI.gain = SHEET_KPI.gain; KPI.fx = SHEET_KPI.fx;
+  PRICE_SOURCE = { mode: 'hoja', time: null, live: 0, total: STOCKS.length };
+  renderPriceSource();
+  renderKpis(); renderHeat(); renderPositions(); renderDonut(); renderWidget();
+}
+async function fetchLiveQuotes(){
+  var key = getFinnhubKey();
+  PRICE_SOURCE = { mode: 'hoja', time: null, live: 0, total: STOCKS.length };
+  renderPriceSource();
+  if (!key || STOCKS.length === 0) return false;
+  var fx = KPI.fx || 0;
+  var results = new Array(STOCKS.length);
+  var next = 0;
+  async function worker(){
+    while (next < STOCKS.length){
+      var idx = next++;
+      var st = STOCKS[idx];
+      var m = finnhubSymbol(st);
+      if (!m.symbol || (!m.isBmv && !fx)){ results[idx] = { ok: false }; continue; }
+      try {
+        var ctrl = new AbortController();
+        var timer = setTimeout(function(){ ctrl.abort(); }, 10000);
+        var res = await fetch(FINNHUB_URL + '?symbol=' + encodeURIComponent(m.symbol) + '&token=' + encodeURIComponent(key), { signal: ctrl.signal });
+        clearTimeout(timer);
+        if (!res.ok){ results[idx] = { ok: false }; continue; }
+        var q = await res.json();
+        var c = parseNum(q && q.c);
+        if (!c || c <= 0){ results[idx] = { ok: false }; continue; }
+        // Regla de moneda de la hoja: EE. UU. cotiza en USD (× USD/MXN);
+        // BMV cotiza directo en MXN.
+        var priceMXN = m.isBmv ? c : c * fx;
+        results[idx] = { ok: true, priceMXN: priceMXN, t: (q && q.t) ? q.t : null };
+      } catch (e){
+        results[idx] = { ok: false };
+      }
+    }
+  }
+  var workers = [];
+  for (var w = 0; w < Math.min(FINNHUB_CONCURRENCY, STOCKS.length); w++) workers.push(worker());
+  await Promise.all(workers);
+  var liveCount = 0, latestT = null;
+  results.forEach(function(r, i){
+    if (!r || !r.ok) return;
+    liveCount++;
+    if (r.t && (!latestT || r.t > latestT)) latestT = r.t;
+    var st = STOCKS[i];
+    st.live = true;
+    st.price = r.priceMXN;
+    st.vm = st.tit * r.priceMXN;
+    st.pl = st.vm - st.invested;
+    st.rend = st.invested ? st.pl / st.invested * 100 : 0;
+  });
+  if (liveCount === 0) return false;
+  TOT = 0;
+  STOCKS.forEach(function(s){ TOT += s.vm; });
+  STOCKS.forEach(function(s){ s.pond = TOT ? s.vm / TOT * 100 : 0; });
+  STOCKS.sort(function(a, b){ return b.vm - a.vm; });
+  // KPIs recalculados con precios en vivo: D3 = suma de VM; B3 = D3 + liquidez;
+  // H3 = B3 − neto aportado (desde Movimientos de Efectivo).
+  KPI.stocks = TOT;
+  KPI.total = TOT + KPI.cash;
+  if (NETO_APORTADO) KPI.gain = KPI.total - NETO_APORTADO;
+  PRICE_SOURCE = {
+    mode: liveCount === STOCKS.length ? 'vivo' : 'mixto',
+    time: latestT ? new Date(latestT * 1000) : new Date(),
+    live: liveCount, total: STOCKS.length
+  };
+  renderPriceSource();
+  renderKpis(); renderHeat(); renderPositions(); renderDonut(); renderWidget();
+  return true;
+}
+async function refreshLivePrices(){
+  if (!STOCKS.length) return false;
+  restoreSheetPrices();
+  return await fetchLiveQuotes();
+}
+
+// ---- Resumen ----
+function renderKpis(){
+  var total = KPI.total || (TOT + KPI.cash);
+  document.getElementById('kTotal').textContent = total ? mxn(total) : '—';
+  document.getElementById('kTotalSub').textContent = KPI.subs.b4 || 'Acciones + liquidez';
+  document.getElementById('kStocks').textContent = KPI.stocks ? mxn(KPI.stocks) : (TOT ? mxn(TOT) : '—');
+  var stocksBase = KPI.stocks || TOT;
+  document.getElementById('kStocksSub').textContent = KPI.subs.d4 ||
+    (total && stocksBase ? (stocksBase / total * 100).toFixed(2) + '% del total · ' + STOCKS.length + ' posiciones' : '—');
+  document.getElementById('kCash').textContent = KPI.cash ? mxn(KPI.cash) : '—';
+  document.getElementById('kCashSub').textContent = KPI.subs.f4 ||
+    (total && KPI.cash ? (KPI.cash / total * 100).toFixed(2) + '% · efectivo' : '—');
+  var gEl = document.getElementById('kGain');
+  gEl.textContent = KPI.gain ? mxn(KPI.gain) : '—';
+  gEl.className = 'mono ' + (KPI.gain >= 0 ? 'pos' : 'neg');
+  var gainPct = (NETO_APORTADO && KPI.gain) ? (KPI.gain / NETO_APORTADO * 100) : null;
+  document.getElementById('kGainSub').textContent = KPI.subs.h4 ||
+    (gainPct === null ? '—' : ((gainPct >= 0 ? '+' : '') + gainPct.toFixed(2) + '% sobre lo aportado neto'));
+}
+function renderHeat(){
+  var h = document.getElementById('heat');
+  h.innerHTML = '';
+  if (STOCKS.length === 0){
+    h.innerHTML = "<p class='sub' style='margin:0'>Sin datos</p>";
+    renderDetail();
+    return;
+  }
+  STOCKS.forEach(function(s, i){
+    var v = s.rend;
+    var b = document.createElement('button');
+    b.className = 'tile' + (i < 4 ? ' lg' : '') + (s.em === selected ? ' sel' : '');
+    b.style.background = heatColor(v);
+    b.setAttribute('aria-label', s.em + ' ' + pct(v));
+    b.innerHTML = '<span><b>' + s.tk + '</b><br><span>' + s.em + '</span></span><span><em>' + pct(v) + '</em></span>';
+    b.onclick = function(){ selected = s.em; renderHeat(); renderDetail(); };
+    h.appendChild(b);
+  });
+  renderDetail();
+}
+function renderDetail(){
+  var el = document.getElementById('detail');
+  var s = null;
+  STOCKS.forEach(function(x){ if (x.em === selected) s = x; });
+  if (!s){ el.innerHTML = "<p class='sub' style='margin:0'>Sin datos</p>"; return; }
+  el.innerHTML =
+   "<b style='font-size:16px'>" + s.em + ' — ' + s.tk + "</b> <span class='pill" + (s.alert.indexOf('Stop') >= 0 ? ' warn' : '') + "'>" + s.alert + '</span>' +
+   "<div class='detail-grid' style='margin-top:10px'>" +
+   '<div><small>Estrategia</small><b>' + s.strat + '</b></div>' +
+   '<div><small>Alerta / Regla</small><b>' + s.alert + '</b></div>' +
+   "<div><small>Ponderación</small><b class='mono'>" + pct(s.pond) + '</b></div>' +
+   "<div><small>Rendimiento</small><b class='mono " + (s.rend >= 0 ? 'pos' : 'neg') + "'>" + pct(s.rend) + '</b></div>' +
+   "<div><small>Ganancia / Pérdida</small><b class='mono " + (s.pl >= 0 ? 'pos' : 'neg') + "'>" + mxn(s.pl) + '</b></div>' +
+   '</div>';
+}
+function renderPositions(){
+  var tbody = document.querySelector('#posTable tbody');
+  tbody.innerHTML = '';
+  if (STOCKS.length === 0){
+    tbody.innerHTML = "<tr><td colspan='9' style='color:var(--muted)'>Sin datos</td></tr>";
+    return;
+  }
+  var base = TOT || KPI.stocks || 0;
+  STOCKS.forEach(function(s){
+    var w = base ? (s.vm / base * 100).toFixed(1) + '%' : '—';
+    var tr = document.createElement('tr');
+    tr.innerHTML = "<td><b>" + s.em + "</b><br><span style='color:var(--muted);font-size:12px'>" + s.tk + '</span></td>' +
+    "<td class='num'>" + s.tit + "</td><td class='num'>" + mxn(s.avg) + "</td><td class='num'>" + mxn(s.price) + '</td>' +
+    "<td class='num'><b>" + mxn(s.vm) + "</b></td><td class='num " + (s.pl >= 0 ? 'pos' : 'neg') + "'>" + mxn(s.pl) + '</td>' +
+    "<td class='num " + (s.rend >= 0 ? 'pos' : 'neg') + "'>" + pct(s.rend) + "</td><td class='num'>" + w + '</td>' +
+    "<td><span class='pill" + (s.alert.indexOf('Stop') >= 0 ? ' warn' : '') + "'>" + s.alert + '</span></td>';
+    tbody.appendChild(tr);
+  });
+}
+function renderDonut(){
+  var box = document.getElementById('donutBox');
+  var leg = document.getElementById('donutLegend');
+  box.innerHTML = '';
+  leg.innerHTML = '';
+  var liq = KPI.cash;
+  var total = TOT + liq;
+  if (STOCKS.length === 0 && !liq){
+    box.innerHTML = "<p class='sub' style='margin:0'>Sin datos</p>";
+    return;
+  }
+  if (!total){ box.innerHTML = "<p class='sub' style='margin:0'>Sin datos</p>"; return; }
+  var top = STOCKS.slice(0, 4);
+  var rest = STOCKS.slice(4);
+  var restVal = 0;
+  rest.forEach(function(s){ restVal += s.vm; });
+  var segs = [];
+  top.forEach(function(s, i){ segs.push({ label: s.tk + ' · ' + (s.vm / total * 100).toFixed(1) + '% del total', val: s.vm, color: DONUT_COLORS[i] }); });
+  if (restVal > 0) segs.push({ label: 'Otras ' + rest.length + ' · ' + (restVal / total * 100).toFixed(1) + '%', val: restVal, color: DONUT_COLORS[4] });
+  if (liq > 0) segs.push({ label: 'Liquidez · ' + (liq / total * 100).toFixed(1) + '%', val: liq, color: DONUT_COLORS[5] });
+  var svg = '<svg width="132" height="132" viewBox="0 0 42 42" role="img" aria-label="Distribución del portafolio">' +
+    '<circle cx="21" cy="21" r="15.9" fill="none" stroke="var(--surface2)" stroke-width="7"></circle>';
+  var offset = 25;
+  segs.forEach(function(sg){
+    var p = sg.val / total * 100;
+    svg += '<circle cx="21" cy="21" r="15.9" fill="none" stroke="' + sg.color + '" stroke-width="7" stroke-dasharray="' + p.toFixed(1) + ' ' + (100 - p).toFixed(1) + '" stroke-dashoffset="' + offset.toFixed(1) + '"></circle>';
+    offset -= p;
+  });
+  var center = total >= 1000 ? '$' + Math.round(total / 1000) + 'k' : mxn(total);
+  svg += '<text x="21" y="20" text-anchor="middle" font-size="4.4" font-weight="800" fill="var(--ink)">' + center + '</text>' +
+    '<text x="21" y="25" text-anchor="middle" font-size="3.2" fill="var(--muted)">total</text></svg>';
+  box.innerHTML = svg;
+  segs.forEach(function(sg){
+    var d = document.createElement('div');
+    d.innerHTML = '<i style="background:' + sg.color + '"></i>' + sg.label;
+    leg.appendChild(d);
+  });
+}
+function renderFx(){
+  var body = document.getElementById('fxBody');
+  body.innerHTML = '';
+  document.getElementById('fxCurrent').textContent = KPI.fx ? mxn(KPI.fx) : '—';
+  if (!KPI.fx || FXHIST.length === 0 || FXHIST.every(function(v){ return v === 0; })){
+    body.innerHTML = "<tr><td colspan='3' style='color:var(--muted)'>Sin datos</td></tr>";
+    return;
+  }
+  FXHIST.forEach(function(ref, i){
+    if (!ref) return;
+    var v = (KPI.fx - ref) / ref * 100;
+    var tr = document.createElement('tr');
+    tr.innerHTML = '<td>' + FX_LABELS[i] + "</td><td class='num'>" + mxn4(ref) + "</td><td class='num " + (v >= 0 ? 'pos' : 'neg') + '">' + pct(v) + '</td>';
+    body.appendChild(tr);
+  });
+}
+function renderCash(){
+  var body = document.getElementById('cashBody');
+  body.innerHTML = '';
+  if (CASH.length === 0){
+    body.innerHTML = "<tr><td colspan='4' style='color:var(--muted)'>Sin datos</td></tr>";
+    document.getElementById('cashSub').textContent = 'Depósitos y retiros de tu pestaña Movimientos de Efectivo.';
+    return;
+  }
+  var dep = 0, ret = 0;
+  CASH.forEach(function(c){
+    if (c[1].toLowerCase().indexOf('transferencia interna') >= 0) return;
+    if (c[2] >= 0) dep += c[2]; else ret += -c[2];
+  });
+  document.getElementById('cashSub').textContent = 'Depósitos y retiros de tu pestaña Movimientos de Efectivo. Neto aportado: ' + mxn(NETO_APORTADO) + ' (depósitos ' + mxn(dep) + ' − retiros ' + mxn(ret) + ').';
+  CASH.forEach(function(c){
+    var tr = document.createElement('tr');
+    tr.innerHTML = "<td class='mono'>" + c[0] + '</td><td>' + c[1] + "</td><td class='num " + (c[2] >= 0 ? 'pos' : 'neg') + "'><b>" + mxn(c[2]) + "</b></td><td style='font-size:12px;color:var(--muted)'>" + c[3] + '</td>';
+    body.appendChild(tr);
+  });
+}
+function renderDividends(){
+  var body = document.getElementById('divBody');
+  body.innerHTML = '';
+  document.getElementById('divSub').textContent = 'Total anual: ' + mxn(DIV_TOTAL) + ' (fila de total de la pestaña Dividendos).';
+  if (DIVS.length === 0){
+    body.innerHTML = "<tr><td colspan='4' style='color:var(--muted)'>Sin datos</td></tr>";
+    return;
+  }
+  DIVS.forEach(function(d){
+    var tr = document.createElement('tr');
+    tr.innerHTML = '<td>' + d.em + '</td><td>' + d.freq + "</td><td class='num'>" + pct(d.yield) + '</td><td>' + d.months + '</td>';
+    body.appendChild(tr);
+  });
+}
+function renderWidget(){
+  var total = KPI.total || (TOT + KPI.cash);
+  var wT = document.getElementById('wTotal');
+  if (!total){ wT.textContent = 'Sin datos'; document.getElementById('wGain').textContent = 'Conecta tu hoja para ver tu portafolio.'; document.getElementById('wDetail').textContent = ''; return; }
+  wT.textContent = mxn(total);
+  var gainPct = (NETO_APORTADO && KPI.gain) ? (KPI.gain / NETO_APORTADO * 100) : null;
+  document.getElementById('wGain').innerHTML = '<span class="' + (KPI.gain >= 0 ? 'pos' : 'neg') + '" style="font-weight:800">' + mxn(KPI.gain) + (gainPct === null ? '' : ' (' + (gainPct >= 0 ? '+' : '') + gainPct.toFixed(2) + '%)') + '</span> <span style="color:var(--muted)">ganancia neta</span>';
+  var top = STOCKS.length ? STOCKS[0] : null;
+  document.getElementById('wDetail').textContent = 'Acciones ' + mxn(KPI.stocks || TOT) + ' · Liquidez ' + mxn(KPI.cash) +
+    (KPI.fx ? ' · USD/MXN ' + mxn(KPI.fx) : '') + (top ? ' · Mayor posición: ' + top.tk + ' ' + mxn(top.vm) : '');
+}
+
+// ---- Pestañas ----
+function switchView(name){
+  document.querySelectorAll('.tabs button').forEach(function(b){ b.classList.toggle('active', b.dataset.view === name); });
+  document.getElementById('view-resumen').classList.toggle('active', name === 'resumen');
+  document.getElementById('view-operaciones').classList.toggle('active', name === 'operaciones');
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+document.querySelectorAll('.tabs button').forEach(function(b){ b.addEventListener('click', function(){ switchView(b.dataset.view); }); });
+
+// ---- Operaciones (vista por emisora, calculada desde Órdenes) ----
+var EMISORAS = [];
+var emisoraSel = document.getElementById('emisoraSel');
+function populateEmisoras(){
+  EMISORAS = [];
+  ORDERS.forEach(function(o){ if (EMISORAS.indexOf(o[1]) < 0) EMISORAS.push(o[1]); });
+  EMISORAS.sort();
+  emisoraSel.innerHTML = '';
+  EMISORAS.forEach(function(em){
+    var opt = document.createElement('option');
+    opt.value = em; opt.textContent = em;
+    emisoraSel.appendChild(opt);
+  });
+  emisoraSel.value = EMISORAS[0] || '';
+}
+function comDe(o){
+  // Monto de comisión de la hoja (columna I de Órdenes); si viene vacío, 0.25% del importe.
+  if (o[8] !== null && o[8] !== undefined) return o[8];
+  return o[5] * 0.0025;
+}
+function pNetoCompraDe(o){ return o[2] === 'Compra' ? (o[5] + comDe(o)) / o[3] : null; }
+function pNetoVentaDe(o){ return o[2] === 'Venta' ? (o[5] - comDe(o)) / o[3] : null; }
+function ordenesDe(em){
+  return ORDERS.filter(function(o){ return o[1] === em; }).slice().sort(function(a, b){
+    if (a[0] !== b[0]) return a[0] < b[0] ? -1 : 1;
+    var ha = a[7] || '', hb = b[7] || '';
+    if (ha !== hb) return ha < hb ? -1 : 1;
+    return 0;
+  });
+}
+function renderEmisora(){
+  var em = emisoraSel.value;
+  var rows = em ? ordenesDe(em) : [];
+  var compras = rows.filter(function(o){ return o[2] === 'Compra'; });
+  var ventas = rows.filter(function(o){ return o[2] === 'Venta'; });
+  var comprados = compras.reduce(function(a, o){ return a + o[3]; }, 0);
+  var vendidos = ventas.reduce(function(a, o){ return a + o[3]; }, 0);
+  var impC = compras.reduce(function(a, o){ return a + o[5]; }, 0);
+  var impV = ventas.reduce(function(a, o){ return a + o[5]; }, 0);
+  var ganancia = impV - impC;
+  var ganPct = impC > 0 ? (ganancia / impC * 100) : null;
+  document.getElementById('sComprados').textContent = comprados;
+  document.getElementById('sVendidos').textContent = vendidos;
+  document.getElementById('sPosicion').textContent = (comprados - vendidos) + ' acc.';
+  document.getElementById('sCostoProm').textContent = comprados > 0 ? mxn(impC / comprados) : '—';
+  document.getElementById('sPrecioProm').textContent = vendidos > 0 ? mxn(impV / vendidos) : '—';
+  document.getElementById('sInvertido').textContent = mxn(impC);
+  var gEl = document.getElementById('sGanancia');
+  gEl.textContent = mxn(ganancia);
+  gEl.className = 'mono ' + (ganancia >= 0 ? 'pos' : 'neg');
+  var gpEl = document.getElementById('sGananciaPct');
+  gpEl.textContent = ganPct === null ? '' : ('(' + (ganPct >= 0 ? '+' : '') + ganPct.toFixed(1) + '%)');
+  gpEl.className = 'subpct mono ' + (ganancia >= 0 ? 'pos' : 'neg');
+  renderChart(rows, em);
+  var b = document.getElementById('ordBody');
+  b.innerHTML = '';
+  rows.forEach(function(o){
+    var com = comDe(o); var pnc = pNetoCompraDe(o); var pnv = pNetoVentaDe(o);
+    var fh = o[0] + (o[7] ? ' ' + o[7] : '');
+    var tr = document.createElement('tr');
+    tr.innerHTML = "<td data-l='Fecha y hora' class='mono'>" + fh + '</td>' +
+      "<td data-l='Semana' class='mono' style='color:var(--green);font-weight:700'>" + isoWeekYYWW(o[0]) + '</td>' +
+      "<td data-l='Tipo'><span class='pill' style='" + (o[2] === 'Compra' ? 'background:#dbeafe;color:#1d4ed8' : 'background:var(--red-bg);color:var(--red)') + "'>" + o[2] + '</span></td>' +
+      "<td data-l='Títulos' class='num'>" + o[3] + '</td>' +
+      "<td data-l='Precio nominal' class='num'>" + mxn(o[4]) + '</td>' +
+      "<td data-l='Comisión' class='num' style='color:var(--muted)'>" + mxn(com) + '</td>' +
+      "<td data-l='P. Neto Compra' class='num " + (pnc !== null ? 'buy-cell buy-c' : '') + "'>" + (pnc !== null ? mxn(pnc) : '-') + '</td>' +
+      "<td data-l='P. Neto Venta' class='num " + (pnv !== null ? 'sell-cell sell-c' : '') + "'>" + (pnv !== null ? mxn(pnv) : '-') + '</td>' +
+      "<td data-l='Importe total' class='num'><b>" + mxn(o[5]) + '</b></td>';
+    b.appendChild(tr);
+  });
+  if (rows.length === 0){ b.innerHTML = "<tr><td colspan='9' style='color:var(--muted)'>Sin datos</td></tr>"; }
+  document.getElementById('ordCount').textContent = rows.length + ' órdenes registradas';
+  var tc = document.getElementById('tabOpsCnt');
+  if (tc) tc.textContent = ORDERS.length;
+}
+function renderChart(rows, em){
+  var box = document.getElementById('execChart');
+  var pts = rows.map(function(o){ return { sem: isoWeekYYWW(o[0]), tipo: o[2], val: (o[2] === 'Compra' ? pNetoCompraDe(o) : pNetoVentaDe(o)), fecha: o[0] }; }).filter(function(x){ return x.val !== null && x.sem; });
+  if (pts.length === 0){ box.innerHTML = "<p class='sub'>Sin datos para graficar.</p>"; return; }
+  var weeks = []; pts.forEach(function(x){ if (weeks.indexOf(x.sem) < 0) weeks.push(x.sem); }); weeks.sort();
+  var vals = pts.map(function(x){ return x.val; });
+  var vmin = Math.min.apply(null, vals), vmax = Math.max.apply(null, vals);
+  if (vmax - vmin < 0.01){ vmax += 1; vmin -= 1; }
+  var pad = (vmax - vmin) * 0.12; vmax += pad; vmin -= pad; if (vmin < 0 && Math.min.apply(null, vals) >= 0) vmin = Math.max(0, vmin);
+  var W = 920, H = 300, PL = 78, PR = 16, PT = 34, PB = 42, iw = W - PL - PR, ih = H - PT - PB;
+  function X(sem){ if (weeks.length === 1) return PL + iw / 2; return PL + (weeks.indexOf(sem) / (weeks.length - 1)) * iw; }
+  function Y(v){ return PT + (1 - (v - vmin) / (vmax - vmin)) * ih; }
+  var s = '';
+  s += "<svg viewBox='0 0 " + W + ' ' + H + "' role='img' aria-label='Gráfica de precios netos de compra y venta por semana para " + em + "'>";
+  s += "<g font-family='Manrope,sans-serif' font-size='12.5' font-weight='700' fill='var(--ink)'><rect x='" + (W / 2 - 168) + "' y='6' width='26' height='9' fill='#3b82f6'></rect><text x='" + (W / 2 - 136) + "' y='15'>P. Neto Compra (+Com)</text><rect x='" + (W / 2 + 34) + "' y='6' width='26' height='9' fill='#f43f5e'></rect><text x='" + (W / 2 + 66) + "' y='15'>P. Neto Venta (-Com)</text></g>";
+  for (var i = 0; i <= 4; i++){
+    var v = vmin + (vmax - vmin) * i / 4; var y = Y(v);
+    s += "<line x1='" + PL + "' y1='" + y + "' x2='" + (W - PR) + "' y2='" + y + "' stroke='var(--line)' stroke-width='1'></line><text x='" + (PL - 8) + "' y='" + (y + 4) + "' text-anchor='end' font-size='11.5' fill='var(--muted)' font-family='IBM Plex Mono,monospace'>" + mxn(v) + '</text>';
+  }
+  s += "<text x='16' y='" + (PT + ih / 2) + "' transform='rotate(-90 16 " + (PT + ih / 2) + ")' text-anchor='middle' font-size='11.5' fill='var(--muted)'>Precio Neto por Acción (MXN)</text>";
+  weeks.forEach(function(w){ var x = X(w); s += "<text x='" + x + "' y='" + (H - 20) + "' text-anchor='middle' font-size='12' fill='var(--muted)' font-family='IBM Plex Mono,monospace'>" + w + '</text>'; });
+  s += "<text x='" + (PL + iw / 2) + "' y='" + (H - 2) + "' text-anchor='middle' font-size='11.5' fill='var(--muted)'>Semana de Ejecución (YYWW)</text>";
+  function series(tipo, color, dash){
+    var sp = pts.filter(function(x){ return x.tipo === tipo; });
+    if (sp.length === 0) return '';
+    var out = '';
+    if (sp.length > 1){ out += "<polyline fill='none' stroke='" + color + "' stroke-width='2' " + (dash ? "stroke-dasharray='6 4'" : '') + " points='" + sp.map(function(x){ return X(x.sem) + ',' + Y(x.val); }).join(' ') + "'></polyline>"; }
+    sp.forEach(function(x){ out += "<circle cx='" + X(x.sem) + "' cy='" + Y(x.val) + "' r='5' fill='" + color + "' stroke='var(--surface)' stroke-width='2'><title>" + x.fecha + ' · Semana ' + x.sem + ' · ' + mxn(x.val) + '</title></circle>'; });
+    return out;
+  }
+  s += series('Compra', '#3b82f6', true);
+  s += series('Venta', '#f43f5e', false);
+  s += '</svg>';
+  box.innerHTML = s;
+}
+emisoraSel.addEventListener('change', renderEmisora);
+function renderBreakdowns(){
+  var byE = {};
+  ORDERS.forEach(function(o){
+    if (!byE[o[1]]) byE[o[1]] = { ops: 0, c: 0, v: 0, vol: 0 };
+    byE[o[1]].ops++;
+    if (o[2] === 'Compra') byE[o[1]].c++; else byE[o[1]].v++;
+    byE[o[1]].vol += o[5];
+  });
+  var be = document.getElementById('byEmisora');
+  be.innerHTML = '';
+  if (ORDERS.length === 0){ be.innerHTML = "<tr><td colspan='5' style='color:var(--muted)'>Sin datos</td></tr>"; }
+  Object.keys(byE).sort(function(a, b){ return byE[b].vol - byE[a].vol; }).forEach(function(em){
+    var d = byE[em]; var tr = document.createElement('tr');
+    tr.innerHTML = '<td><b>' + em + "</b></td><td class='num'>" + d.ops + "</td><td class='num pos'>" + d.c + "</td><td class='num neg'>" + d.v + "</td><td class='num'><b>" + mxn(d.vol) + '</b></td>';
+    be.appendChild(tr);
+  });
+  var byD = {};
+  ORDERS.forEach(function(o){
+    if (!byD[o[0]]) byD[o[0]] = { ops: 0, c: 0, v: 0, vol: 0 };
+    byD[o[0]].ops++;
+    if (o[2] === 'Compra') byD[o[0]].c++; else byD[o[0]].v++;
+    byD[o[0]].vol += o[5];
+  });
+  var bd = document.getElementById('byDate');
+  bd.innerHTML = '';
+  if (ORDERS.length === 0){ bd.innerHTML = "<tr><td colspan='5' style='color:var(--muted)'>Sin datos</td></tr>"; }
+  Object.keys(byD).sort().reverse().forEach(function(f){
+    var d = byD[f]; var tr = document.createElement('tr');
+    tr.innerHTML = "<td class='mono'>" + f + "</td><td class='num'>" + d.ops + "</td><td class='num pos'>" + d.c + "</td><td class='num neg'>" + d.v + "</td><td class='num'><b>" + mxn(d.vol) + '</b></td>';
+    bd.appendChild(tr);
+  });
+}
+function loadAll(){
+  populateEmisoras();
+  renderPriceSource();
+  renderKpis();
+  renderHeat();
+  renderPositions();
+  renderDonut();
+  renderFx();
+  renderCash();
+  renderDividends();
+  renderEmisora();
+  renderBreakdowns();
+  renderWidget();
+}
+
+// ---- Botones ----
+document.getElementById('connectBtn').addEventListener('click', function(){
+  var id = extractSheetId(document.getElementById('sheetInput').value);
+  if (!id){ setStatus('Pega la URL o el ID de tu hoja de Google Sheets.', true); return; }
+  localStorage.setItem(SHEET_ID_KEY, id);
+  requestAccess(false);
+});
+// Llave de Finnhub (opcional): vive solo en este navegador.
+function syncFinnhubInputs(){
+  var key = getFinnhubKey();
+  var a = document.getElementById('finnhubInput');
+  var b = document.getElementById('finnhubInput2');
+  if (a) a.value = key;
+  if (b) b.value = key;
+  var hint = key ? 'Llave guardada en este navegador.' : '';
+  var h1 = document.getElementById('finnhubSavedHint');
+  var h2 = document.getElementById('finnhubHint2');
+  if (h1) h1.textContent = hint;
+  if (h2) h2.textContent = hint;
+}
+function saveFinnhubKey(fromInputId){
+  var v = (document.getElementById(fromInputId).value || '').trim();
+  if (!v){ setStatus('Pega tu API Key de Finnhub para guardarla.', true); return; }
+  try { localStorage.setItem(FINNHUB_KEY, v); } catch (e){}
+  syncFinnhubInputs();
+  setStatus('Llave de Finnhub guardada en este navegador.');
+  if (STOCKS.length) refreshLivePrices();
+}
+document.getElementById('saveFinnhubBtn').addEventListener('click', function(){ saveFinnhubKey('finnhubInput'); });
+document.getElementById('saveFinnhubBtn2').addEventListener('click', function(){ saveFinnhubKey('finnhubInput2'); });
+document.getElementById('removeFinnhubBtn2').addEventListener('click', function(){
+  try { localStorage.removeItem(FINNHUB_KEY); } catch (e){}
+  syncFinnhubInputs();
+  setStatus('Llave de Finnhub eliminada. La app usa los precios de tu hoja.');
+  if (STOCKS.length) restoreSheetPrices();
+});
+document.getElementById('changeSheetBtn').addEventListener('click', function(){
+  showLoginPanel();
+  setStatus('Pega la URL o el ID de la nueva hoja y pulsa «Conectar con Google».');
+  document.getElementById('sheetInput').focus();
+});
+document.getElementById('refreshBtn').addEventListener('click', function(){
+  if (accessToken) fetchSheet();
+  else requestAccess(false);
+});
+document.getElementById('logoutBtn').addEventListener('click', function(){
+  if (accessToken && gisReady()){
+    try { google.accounts.oauth2.revoke(accessToken, function(){}); } catch (e){}
+  }
+  accessToken = null;
+  showLoginPanel();
+  setStatus('Sesión cerrada.');
+});
+
+// ---- Inicio: app vacía hasta conectar ----
+(function init(){
+  var saved = localStorage.getItem(SHEET_ID_KEY) || '';
+  if (saved){
+    document.getElementById('sheetInput').value = saved;
+    document.getElementById('savedHint').textContent = 'Hoja guardada en este navegador. Pulsa «Conectar con Google» para leerla.';
+  }
+  syncFinnhubInputs();
+  loadAll();
+})();
+</script>
+</body>
+</html>
