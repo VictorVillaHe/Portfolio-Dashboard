@@ -72,6 +72,17 @@ button,select,input{min-height:36px;font-family:inherit}
 .tile b{font-size:15px} .tile span{font-size:12px;opacity:.92} .tile em{font-style:normal;font-family:"IBM Plex Mono",monospace;font-weight:600;font-size:14px}
 .tile.lg{grid-column:span 2;min-height:86px}
 .srcbadge{font-style:normal;font-size:10px;font-weight:800;background:rgba(255,255,255,.28);border-radius:999px;padding:1px 6px;margin-left:2px;vertical-align:1px}
+.modal{position:fixed;inset:0;z-index:60;display:flex;align-items:flex-start;justify-content:center;padding:20px 12px;overflow-y:auto}
+.modal.hidden{display:none}
+.modal-backdrop{position:fixed;inset:0;background:rgba(6,20,14,.6)}
+.modal-card{position:relative;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:16px;max-width:660px;width:100%;padding:18px;box-shadow:0 18px 50px rgba(0,0,0,.35)}
+.modal-card .x{position:absolute;top:10px;right:10px;border:1px solid var(--line);background:var(--surface2);color:var(--muted);border-radius:999px;width:30px;height:30px;font-size:15px;font-weight:800;cursor:pointer}
+.modal-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px}
+.modal-info{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:12px}
+.mstat{background:var(--surface2);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.mstat small{display:block;color:var(--muted);font-weight:800;font-size:11px;letter-spacing:.06em;text-transform:uppercase}
+.mstat b{font-size:16px}
+@media(max-width:520px){.modal-stats{grid-template-columns:1fr 1fr}.modal-info{grid-template-columns:1fr 1fr}}
 .donut-wrap{display:flex;gap:14px;align-items:center}
 .legend{font-size:13px;display:grid;gap:7px}
 .legend i{width:10px;height:10px;border-radius:3px;display:inline-block;margin-right:7px}
@@ -166,51 +177,16 @@ html[data-hatch-size="watch"] body,html[data-hatch-size="watch_round"] body{back
       <h1>Portafolio GBM</h1>
       <p>Conecta tu hoja de Google Sheets para ver tu portafolio. Los precios vienen de tu hoja; con tu llave de Finnhub (opcional) se actualizan en vivo.</p>
     </div>
-    <div class="btnrow hidden" id="sessionBtns">
-      <button class="btn" id="refreshBtn" type="button">Actualizar datos</button>
-      <button class="btn" id="changeSheetBtn" type="button">Cambiar hoja</button>
-      <button class="btn" id="logoutBtn" type="button">Cerrar sesión</button>
-    </div>
   </div>
 
   <div class="status" id="status" aria-live="polite"></div>
 
-  <section class="card login" id="loginPanel" style="margin-top:12px">
-    <h2>Conecta tu hoja</h2>
-    <p class="sub">Esta app lee tu hoja «Registro de Órdenes GBM» con tu cuenta de Google (solo lectura). Pega la URL de la hoja o su ID; se guarda en este navegador para pedirla una sola vez.</p>
-    <label for="sheetInput" style="font-size:12px;font-weight:800;letter-spacing:.07em;color:var(--muted);text-transform:uppercase;display:block;margin-bottom:6px">URL o ID de tu hoja</label>
-    <input id="sheetInput" type="text" placeholder="Pega la URL de tu hoja o su ID (p. ej. 1aBcDeFgHiJkLmNoP…)" autocomplete="off" spellcheck="false" />
-    <p class="sub" id="savedHint" style="margin-top:8px"></p>
-    <div class="btnrow" style="margin-top:10px">
-      <button class="btn primary" id="connectBtn" type="button">Conectar con Google</button>
-    </div>
-    <p class="sub" style="margin:10px 0 0">La app solo pide permiso de lectura de hojas de cálculo. Si tu sesión caduca, vuelve a pulsar «Conectar con Google».</p>
-    <p class="sub" style="margin:8px 0 0"><b>En el celular:</b> ábrelo en Chrome, no dentro de Muse, WhatsApp u otra app: Google no permite iniciar sesión dentro del visor de otras apps. En el visor toca ⋮ y elige «Abrir en Chrome».</p>
-
-    <h2 style="margin-top:18px">Precios en vivo (opcional)</h2>
-    <p class="sub">Gratis en <a href="https://finnhub.io/register" target="_blank" rel="noopener">finnhub.io/register</a>: crea tu cuenta y copia tu API Key. Sirve para traer cotizaciones y el PER actual en vivo; 60 llamadas por minuto, suficiente para ~22 emisoras al cargar (2 llamadas por emisora: precio y PER). Es opcional: sin llave la app usa los precios de tu hoja. Tu llave solo se guarda en TU navegador, nunca sale de ahí ni se sube al repo.</p>
-    <label id="finnhubLabel" for="finnhubInput" style="font-size:12px;font-weight:800;letter-spacing:.07em;color:var(--muted);text-transform:uppercase;display:block;margin-bottom:6px">API Key de Finnhub (opcional)</label>
-    <input id="finnhubInput" type="password" placeholder="Pega aquí tu API Key de Finnhub" autocomplete="off" spellcheck="false" />
-    <div class="btnrow" style="margin-top:10px">
-      <button class="btn" id="saveFinnhubBtn" type="button">Guardar llave</button>
-      <button class="btn" id="changeFinnhubBtn" type="button" style="display:none">Cambiar llave</button>
-      <span class="sub" id="finnhubSavedHint" style="margin:0"></span>
-    </div>
-  </section>
-
-  <div id="dashboard" class="hidden">
-  <div class="card" id="finnhubSettings" style="margin-top:12px;padding:10px 14px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-    <label id="finnhubLabel2" for="finnhubInput2" style="font-size:12px;font-weight:800;letter-spacing:.06em;color:var(--muted);text-transform:uppercase">Finnhub (opcional)</label>
-    <input id="finnhubInput2" type="password" placeholder="API Key de Finnhub" autocomplete="off" spellcheck="false" style="flex:1;min-width:180px;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:10px;padding:8px 10px;font-size:14px" />
-    <button class="btn" id="saveFinnhubBtn2" type="button">Guardar llave</button>
-    <button class="btn" id="changeFinnhubBtn2" type="button" style="display:none">Cambiar llave</button>
-    <button class="btn" id="removeFinnhubBtn2" type="button">Quitar llave</button>
-    <span class="sub" id="finnhubHint2" style="margin:0"></span>
-  </div>
+  <div id="dashboard">
   <div style="margin-top:12px"><span class="badge" id="priceSourceBadge">Precios: Hoja</span></div>
   <nav class="tabs" aria-label="Hojas del dashboard">
     <button id="tab-resumen" class="active" data-view="resumen">Resumen</button>
     <button id="tab-operaciones" data-view="operaciones">Operaciones <span class="cnt" id="tabOpsCnt">0</span></button>
+    <button id="tab-config" data-view="config">Configuración</button>
   </nav>
 
   <div id="view-resumen" class="view active">
@@ -224,7 +200,7 @@ html[data-hatch-size="watch"] body,html[data-hatch-size="watch_round"] body{back
   <div class="grid2">
     <section class="card">
       <h2>Heatmap de posiciones</h2>
-      <p class="sub">Color = rendimiento en pesos (MXN) por emisora en el periodo elegido (columnas de «Acciones Activas»). La letra de cada tarjeta dice de dónde viene el precio: V en vivo, H de tu hoja. Toca una emisora para ver su detalle abajo.</p>
+      <p class="sub">Color = rendimiento en pesos (MXN) por emisora en el periodo elegido (columnas de «Acciones Activas»). La letra de cada tarjeta dice de dónde viene el precio: V en vivo, H de tu hoja. Toca una emisora para ver su ficha con gráfica.</p>
       <div class="tabs sm" id="heatPeriods">
         <button type="button" data-p="1D" class="active">Hoy</button>
         <button type="button" data-p="1S">1S</button>
@@ -261,6 +237,15 @@ html[data-hatch-size="watch"] body,html[data-hatch-size="watch_round"] body{back
       <tbody></tbody>
     </table></div>
     <p class="sub" style="margin:8px 0 0">* Peso dentro del valor en acciones, recalculado sobre el valor de mercado.</p>
+  </section>
+
+  <section class="card" style="margin-top:12px">
+    <h2>Matriz Comparativa Multitemporal</h2>
+    <p class="sub">Todos los plazos en un solo vistazo: precio por acción en pesos y en dólares, valor de mercado y rendimiento por periodo.</p>
+    <div class="scroll"><table>
+      <thead><tr><th>Emisora</th><th class="num">1 acción (MXN)</th><th class="num">1 acción (USD)</th><th class="num">Valor mercado</th><th class="num">1 día</th><th class="num">1 semana</th><th class="num">1 mes</th><th class="num">3 meses</th><th class="num">6 meses</th><th class="num">1 año</th></tr></thead>
+      <tbody id="matrixBody"></tbody>
+    </table></div>
   </section>
 
   <div class="two">
@@ -346,10 +331,61 @@ html[data-hatch-size="watch"] body,html[data-hatch-size="watch_round"] body{back
     </div>
   </div><!-- /view-operaciones -->
 
+  <div id="view-config" class="view">
+    <div class="op-head">
+      <div>
+        <h2>Configuración</h2>
+        <p>Todas las conexiones y ajustes de la app, en un solo lugar.</p>
+      </div>
+    </div>
+
+    <section class="card login">
+      <h2>Hoja de Google Sheets</h2>
+      <p class="sub">Esta app lee tu hoja «Registro de Órdenes GBM» con tu cuenta de Google (solo lectura). Pega la URL de la hoja o su ID; se guarda en este navegador para pedirla una sola vez.</p>
+      <label for="sheetInput" style="font-size:12px;font-weight:800;letter-spacing:.07em;color:var(--muted);text-transform:uppercase;display:block;margin-bottom:6px">URL o ID de tu hoja</label>
+      <input id="sheetInput" type="text" placeholder="Pega la URL de tu hoja o su ID (p. ej. 1aBcDeFgHiJkLmNoP…)" autocomplete="off" spellcheck="false" />
+      <p class="sub" id="savedHint" style="margin-top:8px"></p>
+      <div class="btnrow" style="margin-top:10px">
+        <button class="btn primary" id="connectBtn" type="button">Conectar con Google</button>
+      </div>
+      <p class="sub" style="margin:10px 0 0">La app solo pide permiso de lectura de hojas de cálculo. Si tu sesión caduca, vuelve a pulsar «Conectar con Google».</p>
+      <p class="sub" style="margin:8px 0 0"><b>En el celular:</b> ábrelo en Chrome, no dentro de Muse, WhatsApp u otra app: Google no permite iniciar sesión dentro del visor de otras apps. En el visor toca ⋮ y elige «Abrir en Chrome».</p>
+    </section>
+
+    <section class="card login" style="margin-top:12px">
+      <h2>Precios en vivo (opcional)</h2>
+      <p class="sub">Gratis en <a href="https://finnhub.io/register" target="_blank" rel="noopener">finnhub.io/register</a>: crea tu cuenta y copia tu API Key. Sirve para traer cotizaciones y el PER actual en vivo; 60 llamadas por minuto, suficiente para ~22 emisoras al cargar (2 llamadas por emisora: precio y PER). Es opcional: sin llave la app usa los precios de tu hoja. Tu llave solo se guarda en TU navegador, nunca sale de ahí ni se sube al repo.</p>
+      <label id="finnhubLabel" for="finnhubInput" style="font-size:12px;font-weight:800;letter-spacing:.07em;color:var(--muted);text-transform:uppercase;display:block;margin-bottom:6px">API Key de Finnhub (opcional)</label>
+      <input id="finnhubInput" type="password" placeholder="Pega aquí tu API Key de Finnhub" autocomplete="off" spellcheck="false" />
+      <div class="btnrow" style="margin-top:10px">
+        <button class="btn" id="saveFinnhubBtn" type="button">Guardar llave</button>
+        <button class="btn" id="changeFinnhubBtn" type="button" style="display:none">Cambiar llave</button>
+        <button class="btn" id="removeFinnhubBtn" type="button">Quitar llave</button>
+        <span class="sub" id="finnhubSavedHint" style="margin:0"></span>
+      </div>
+    </section>
+
+    <section class="card" style="margin-top:12px">
+      <h2>Sesión</h2>
+      <p class="sub">Actualizar vuelve a leer tu hoja. Cambiar hoja o cerrar sesión te lleva de nuevo a conectar.</p>
+      <div class="btnrow">
+        <button class="btn" id="refreshBtn" type="button">Actualizar datos</button>
+        <button class="btn" id="changeSheetBtn" type="button">Cambiar hoja</button>
+        <button class="btn" id="logoutBtn" type="button">Cerrar sesión</button>
+      </div>
+    </section>
+  </div><!-- /view-config -->
+
+
   <footer>
     Fuente: tu hoja «Registro de Órdenes GBM» en Google Sheets, leída con tu cuenta de Google (solo lectura). Los precios vienen de la hoja; si guardaste tu llave de Finnhub, las cotizaciones en vivo reemplazan los precios de la hoja en el Resumen (ver distintivo «Precios» arriba). Esta app no se conecta en vivo a GBM. Para actualizarla, actualiza la hoja y pulsa «Actualizar datos».
   </footer>
   </div><!-- /dashboard -->
+</div>
+
+<div id="stockModal" class="modal hidden" role="dialog" aria-modal="true" aria-label="Detalle de emisora">
+  <div class="modal-backdrop" id="modalBackdrop"></div>
+  <div class="modal-card" id="modalCard"></div>
 </div>
 
 <section id="widget" aria-label="Resumen del portafolio">
@@ -461,15 +497,13 @@ function setStatus(msg, isErr){
   el.textContent = msg || '';
   el.className = 'status' + (isErr ? ' err' : (msg ? ' ok' : ''));
 }
+// El dashboard siempre está visible; «Configuración» es la puerta de entrada:
+// ahí viven la conexión de la hoja, la llave de Finnhub y la sesión.
 function showDashboard(){
-  document.getElementById('loginPanel').classList.add('hidden');
-  document.getElementById('dashboard').classList.remove('hidden');
-  document.getElementById('sessionBtns').classList.remove('hidden');
+  switchView('resumen');
 }
 function showLoginPanel(){
-  document.getElementById('loginPanel').classList.remove('hidden');
-  document.getElementById('dashboard').classList.add('hidden');
-  document.getElementById('sessionBtns').classList.add('hidden');
+  switchView('config');
 }
 function extractSheetId(raw){
   var s = (raw || '').trim();
@@ -617,7 +651,7 @@ function parseActivas(g){
         '1D': parsePct(row[12]), '1S': parsePct(row[13]), '1M': parsePct(row[14]),
         '3M': parsePct(row[15]), '6M': parsePct(row[16]), '1A': parsePct(row[17])
       },
-      live: false, livePer: null
+      live: false, livePer: null, high52: null, low52: null
     };
     // Valores de la hoja, guardados como respaldo: si la cotización en vivo
     // de esta emisora falla, se vuelve a estos sin tocar las demás.
@@ -791,6 +825,7 @@ function restoreSheetPrices(){
   STOCKS.forEach(function(s){
     s.live = false;
     s.livePer = null;
+    s.high52 = null; s.low52 = null;
     s.price = s.sheetPrice; s.vm = s.sheetVm; s.pl = s.sheetPl;
     s.rend = s.sheetRend; s.pond = s.sheetPond;
   });
@@ -800,7 +835,7 @@ function restoreSheetPrices(){
   KPI.cash = SHEET_KPI.cash; KPI.gain = SHEET_KPI.gain; KPI.fx = SHEET_KPI.fx;
   PRICE_SOURCE = { mode: 'hoja', time: null, live: 0, total: STOCKS.length };
   renderPriceSource();
-  renderKpis(); renderHeat(); renderPositions(); renderDonut(); renderWidget();
+  renderKpis(); renderHeat(); renderPositions(); renderMatrix(); renderDonut(); renderWidget();
 }
 // GET JSON con timeout; null si falla, no es 2xx o no es JSON.
 async function fetchJson(url, ms){
@@ -844,6 +879,10 @@ async function fetchLiveQuotes(){
         var mq = await fetchJson(FINNHUB_METRIC_URL + '?symbol=' + encodeURIComponent(m.symbol) + '&metric=all&token=' + encodeURIComponent(key));
         var pe = parseNum(mq && mq.metric && mq.metric.peTTM);
         if (pe && pe > 0) r.livePer = pe;
+        var h52 = parseNum(mq && mq.metric && mq.metric['52WeekHigh']);
+        var l52 = parseNum(mq && mq.metric && mq.metric['52WeekLow']);
+        if (h52 && h52 > 0) r.high52 = h52;
+        if (l52 && l52 > 0) r.low52 = l52;
       }
       results[idx] = r;
     }
@@ -855,6 +894,8 @@ async function fetchLiveQuotes(){
   results.forEach(function(r, i){
     var st = STOCKS[i];
     if (r && r.livePer){ st.livePer = r.livePer; perCount++; }
+    if (r && r.high52) st.high52 = r.high52;
+    if (r && r.low52) st.low52 = r.low52;
     if (!r || !r.ok) return;
     liveCount++;
     if (r.t && (!latestT || r.t > latestT)) latestT = r.t;
@@ -884,7 +925,7 @@ async function fetchLiveQuotes(){
     live: liveCount, total: STOCKS.length
   };
   renderPriceSource();
-  renderKpis(); renderHeat(); renderPositions(); renderDonut(); renderWidget();
+  renderKpis(); renderHeat(); renderPositions(); renderMatrix(); renderDonut(); renderWidget();
   return true;
 }
 async function refreshLivePrices(){
@@ -934,7 +975,7 @@ function renderHeat(){
     b.style.background = heatColor(v);
     b.setAttribute('aria-label', s.em + ' ' + HEAT_LABELS[heatPeriod] + ' ' + pct(v));
     b.innerHTML = '<span><b>' + s.em + ' <i class="srcbadge" title="' + srcTitle + '">' + srcBit + '</i></b><br><span>' + mxn(s.price) + perBit + '</span></span><span><em>' + pct(v) + usdBit + '</em></span>';
-    b.onclick = function(){ selected = s.em; renderHeat(); renderDetail(); };
+    b.onclick = function(){ selected = s.em; renderHeat(); renderDetail(); openStockModal(s.em); };
     h.appendChild(b);
   });
   renderDetail();
@@ -965,6 +1006,157 @@ function renderDetail(){
    (v && v.diag ? "<div><small>Valuación</small><b>" + v.diag + '</b></div>' : '') +
    '</div>';
 }
+
+// ---- Ficha de emisora (modal al tocar una tarjeta) ----
+// La gráfica usa los precios implícitos de los rendimientos de tu hoja
+// (precio_hace_T = precio_hoy / (1 + rend_T)): son puntos reales, no una
+// serie diaria. Las velas diarias de Finnhub son de pago y no están en el
+// plan gratuito, así que la gráfica no las usa.
+var modalEm = null, modalPeriod = '1M';
+var PROFILE_CACHE = {};
+var MODAL_DAYS = { '1D': 1, '1S': 7, '1M': 30, '3M': 90, '6M': 180, '1A': 365 };
+var MODAL_PERIOD_LABELS = { '1D': '1D (Diario)', '1W': '1W (Semanal)', '1M': '1M (Mensual)', '3M': '3M', '6M': '6M', '1A': '1A' };
+var MESES_ES = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+var MESES_NOM = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+function stockByEm(em){
+  var f = null;
+  STOCKS.forEach(function(x){ if (x.em === em) f = x; });
+  return f;
+}
+function pricePoints(s){
+  var pts = [{ label: 'Hoy', v: s.price, t: 0 }];
+  [['1D', 1], ['1S', 7], ['1M', 30], ['3M', 90], ['6M', 180], ['1A', 365]].forEach(function(d){
+    var r = (s.periods && s.periods[d[0]] !== undefined && s.periods[d[0]] !== null) ? s.periods[d[0]] : null;
+    if (r === null || r === undefined) return;
+    pts.push({ label: d[0], v: s.price / (1 + r / 100), t: d[1] });
+  });
+  pts.sort(function(a, b){ return b.t - a.t; });
+  return pts;
+}
+function modalChartSVG(s){
+  var pts = pricePoints(s);
+  if (pts.length < 2) return "<p class='sub'>Sin datos para graficar.</p>";
+  var vals = pts.map(function(p){ return p.v; });
+  var vmin = Math.min.apply(null, vals), vmax = Math.max.apply(null, vals);
+  if (vmax - vmin < 0.01){ vmax += 1; vmin -= 1; }
+  var pad = (vmax - vmin) * 0.12; vmax += pad; vmin -= pad; if (vmin < 0 && Math.min.apply(null, vals) >= 0) vmin = Math.max(0, vmin);
+  var W = 620, H = 240, PL = 72, PR = 12, PT = 14, PB = 30, iw = W - PL - PR, ih = H - PT - PB;
+  function X(i){ if (pts.length === 1) return PL + iw / 2; return PL + (i / (pts.length - 1)) * iw; }
+  function Y(v){ return PT + (1 - (v - vmin) / (vmax - vmin)) * ih; }
+  var rPer = (s.periods && s.periods[modalPeriod] !== undefined && s.periods[modalPeriod] !== null) ? s.periods[modalPeriod] : null;
+  var color = (rPer === null || rPer >= 0) ? '#0e9f6e' : '#d92d20';
+  var out = "<svg viewBox='0 0 " + W + ' ' + H + "' role='img' aria-label='Evolución del precio por acción'>";
+  for (var i = 0; i <= 3; i++){
+    var v = vmin + (vmax - vmin) * i / 3, y = Y(v);
+    out += "<line x1='" + PL + "' y1='" + y + "' x2='" + (W - PR) + "' y2='" + y + "' stroke='var(--line)' stroke-width='1'></line><text x='" + (PL - 8) + "' y='" + (y + 4) + "' text-anchor='end' font-size='11' fill='var(--muted)' font-family='IBM Plex Mono,monospace'>" + mxn(v) + '</text>';
+  }
+  out += "<polyline fill='none' stroke='" + color + "' stroke-width='2' points='" + pts.map(function(p, i){ return X(i) + ',' + Y(p.v); }).join(' ') + "'></polyline>";
+  pts.forEach(function(p, i){
+    out += "<circle cx='" + X(i) + "' cy='" + Y(p.v) + "' r='4.5' fill='" + color + "' stroke='var(--surface)' stroke-width='2'><title>" + p.label + ' · ' + mxn(p.v) + '</title></circle>';
+    out += "<text x='" + X(i) + "' y='" + (H - 8) + "' text-anchor='middle' font-size='11' fill='var(--muted)'>" + p.label + '</text>';
+  });
+  out += '</svg>';
+  return out;
+}
+// Próximo pago de dividendo (día 15, estimado) a partir de los meses de pago
+// de la pestaña Dividendos ("Ene, Abr, Jul, Oct" o números de mes).
+function nextDividend(monthsStr){
+  if (!monthsStr) return null;
+  var found = [];
+  monthsStr.toLowerCase().replace(/[^a-z0-9,; ]/g, ' ').split(/[,; ]+/).forEach(function(tok){
+    if (!tok) return;
+    var n = parseInt(tok, 10);
+    if (n >= 1 && n <= 12){ found.push(n - 1); return; }
+    var idx = MESES_ES.indexOf(tok.slice(0, 3));
+    if (idx >= 0) found.push(idx);
+  });
+  if (!found.length) return null;
+  found.sort(function(a, b){ return a - b; });
+  var now = new Date(), y = now.getFullYear(), m = now.getMonth(), d = now.getDate();
+  for (var k = 0; k < 24; k++){
+    var mm = (m + k) % 12, yy = y + Math.floor((m + k) / 12);
+    if (found.indexOf(mm) >= 0 && (k > 0 || d <= 15)) return { month: mm, year: yy };
+  }
+  return null;
+}
+// Nombre de la empresa (Finnhub profile2, plan gratuito). Se pide solo al
+// abrir la ficha y se guarda en sesión; sin llave o si falla, usa el ticker.
+async function fetchProfile(sym){
+  if (PROFILE_CACHE.hasOwnProperty(sym)) return PROFILE_CACHE[sym];
+  var key = getFinnhubKey();
+  if (!key || !sym){ PROFILE_CACHE[sym] = null; return null; }
+  var q = await fetchJson('https://finnhub.io/api/v1/stock/profile2?symbol=' + encodeURIComponent(sym) + '&token=' + encodeURIComponent(key));
+  var p = (q && q.name) ? { name: q.name, exchange: q.exchange || '' } : null;
+  PROFILE_CACHE[sym] = p;
+  return p;
+}
+function renderModal(){
+  var card = document.getElementById('modalCard');
+  var s = stockByEm(modalEm);
+  if (!s){ card.innerHTML = "<p class='sub'>Sin datos</p>"; return; }
+  var m = finnhubSymbol(s);
+  var prof = PROFILE_CACHE[m.symbol] || null;
+  var nameLine = prof ? (prof.name + (prof.exchange ? ' · ' + prof.exchange : '')) : (s.tk || '');
+  var r = (s.periods && s.periods[modalPeriod] !== undefined && s.periods[modalPeriod] !== null) ? s.periods[modalPeriod] : null;
+  var pts = pricePoints(s);
+  var days = MODAL_DAYS[modalPeriod] || 30;
+  var wvals = pts.filter(function(p){ return p.t <= days; }).map(function(p){ return p.v; });
+  var wmin = Math.min.apply(null, wvals), wmax = Math.max.apply(null, wvals);
+  var wrange = wmax - wmin;
+  var wrangePct = wmin ? (wrange / wmin * 100) : 0;
+  var pa = perActual(s);
+  var div = null;
+  DIVS.forEach(function(d){ if (d.em === s.em) div = d; });
+  var nd = div ? nextDividend(div.months) : null;
+  var h52 = (s.high52 && KPI.fx) ? mxn(s.high52 * KPI.fx) : '—';
+  var h = '';
+  h += "<button class='x' id='modalClose' type='button' aria-label='Cerrar'>✕</button>";
+  h += "<div style='display:flex;justify-content:space-between;gap:10px;align-items:flex-start'><div><b style='font-size:19px'>" + s.em + "</b> <span class='pill'>" + (s.strat || '') + "</span><br><span style='color:var(--muted);font-size:13px'>" + nameLine + '</span></div>' +
+    "<div style='text-align:right;flex-shrink:0'><small style='color:var(--muted);font-weight:800;font-size:11px;letter-spacing:.06em;text-transform:uppercase'>Precio Actual</small><br><b class='mono' style='font-size:20px'>" + mxn(s.price) + '</b></div></div>';
+  h += "<div class='tabs sm' style='margin-top:14px' id='modalPeriods'>";
+  ['1D','1W','1M','3M','6M','1A'].forEach(function(p){
+    h += "<button type='button' data-p='" + p + "'" + (p === modalPeriod ? " class='active'" : '') + '>' + MODAL_PERIOD_LABELS[p] + '</button>';
+  });
+  h += '</div>';
+  h += "<p style='text-align:right;margin:8px 0 0'>Rendimiento periodo: <b class='mono " + ((r === null || r >= 0) ? 'pos' : 'neg') + "'>" + (r === null ? '—' : pct(r)) + '</b></p>';
+  h += "<div class='modal-stats'>" +
+    "<div class='mstat'><small>Mínimo periodo</small><b class='mono neg'>" + mxn(wmin) + '</b></div>' +
+    "<div class='mstat'><small>Máximo periodo</small><b class='mono pos'>" + mxn(wmax) + '</b></div>' +
+    "<div class='mstat'><small>Rango / Amplitud</small><b class='mono'>" + mxn(wrange) + ' (' + wrangePct.toFixed(1) + '%)</b></div></div>';
+  h += "<div style='margin-top:12px'>" + modalChartSVG(s) + "</div>";
+  h += "<p class='sub' style='margin:6px 0 0'>Puntos calculados con los rendimientos de tu hoja (sin serie diaria: las velas de Finnhub son de pago).</p>";
+  h += "<div class='modal-info'>" +
+    "<div class='mstat'><small>Múltiplo PER (P/E)</small><b class='mono'>" + (pa ? pa.toFixed(1) + 'x' : '—') + "</b><br><span style='font-size:12px;color:var(--muted)'>" + perActualSource(s) + '</span></div>' +
+    "<div class='mstat'><small>Dividendo Esperado</small><b class='mono'>" + (div && div.yield ? div.yield.toFixed(2) + '% anual' : '—') + '</b></div>' +
+    "<div class='mstat'><small>Próximo Pago Div.</small><b class='mono'>" + (nd ? ('15 ' + MESES_NOM[nd.month] + ' ' + nd.year + ' (Estimado)') : '—') + '</b></div>' +
+    "<div class='mstat'><small>Máximo 52 sem</small><b class='mono'>" + h52 + '</b></div></div>';
+  h += "<p style='margin:14px 0 0;background:var(--surface2);border:1px solid var(--line);border-radius:10px;padding:10px 12px'>En tu Cartera GBM: <b>" + s.tit + ' títulos · ' + mxn(s.vm) + ' (' + (s.pond ? s.pond.toFixed(1) : '—') + '% de acciones)</b></p>';
+  card.innerHTML = h;
+  document.getElementById('modalClose').addEventListener('click', closeStockModal);
+  document.querySelectorAll('#modalPeriods button').forEach(function(btn){
+    btn.addEventListener('click', function(){ modalPeriod = btn.getAttribute('data-p'); renderModal(); });
+  });
+}
+function openStockModal(em){
+  modalEm = em; modalPeriod = '1M';
+  renderModal();
+  document.getElementById('stockModal').classList.remove('hidden');
+  document.body.style.overflow = 'hidden';
+  var s = stockByEm(em);
+  if (s){
+    var m = finnhubSymbol(s);
+    if (!m.isBmv && m.symbol && !PROFILE_CACHE.hasOwnProperty(m.symbol)){
+      fetchProfile(m.symbol).then(function(){ if (modalEm === em) renderModal(); });
+    }
+  }
+}
+function closeStockModal(){
+  document.getElementById('stockModal').classList.add('hidden');
+  document.body.style.overflow = '';
+  modalEm = null;
+}
+document.getElementById('modalBackdrop').addEventListener('click', closeStockModal);
+document.addEventListener('keydown', function(e){ if (e.key === 'Escape' && modalEm) closeStockModal(); });
 function renderPositions(){
   var tbody = document.querySelector('#posTable tbody');
   tbody.innerHTML = '';
@@ -983,6 +1175,43 @@ function renderPositions(){
     "<td><span class='pill" + (s.alert.indexOf('Stop') >= 0 ? ' warn' : '') + "'>" + s.alert + '</span></td>';
     tbody.appendChild(tr);
   });
+}
+// Cambio del dólar en el periodo i de FXHIST (0 Ayer, 1: 1 semana, 2: 1 mes,
+// 3: 3 meses, 4: 6 meses, 5: 1 año). Null si no hay datos.
+function fxChangeIdx(i){
+  if (!KPI.fx || !FXHIST[i]) return null;
+  return (KPI.fx - FXHIST[i]) / FXHIST[i] * 100;
+}
+// Matriz Comparativa Multitemporal: precio por acción en MXN y USD, valor de
+// mercado y rendimiento en todos los periodos, con el dólar como benchmark.
+function renderMatrix(){
+  var b = document.getElementById('matrixBody');
+  if (!b) return;
+  var fx = KPI.fx || 0;
+  var periods = ['1D', '1S', '1M', '3M', '6M', '1A'];
+  var h = '';
+  h += '<tr><td><b>USD / MXN</b> <span class="pill warn">Dólar vs Peso (FX)</span></td>' +
+    "<td class='num'>" + (fx ? mxn(fx) + ' MXN' : '—') + "</td><td class='num'>$1.00 USD</td>" +
+    "<td style='color:var(--muted)'>Benchmark Divisa</td>";
+  periods.forEach(function(p, i){
+    var v = fxChangeIdx(i);
+    h += "<td class='num " + ((v === null || v >= 0) ? 'pos' : 'neg') + "'>" + (v === null ? '—' : pct(v)) + '</td>';
+  });
+  h += '</tr>';
+  STOCKS.forEach(function(s){
+    var usd = fx ? s.price / fx : null;
+    h += '<tr><td><b>' + s.em + '</b></td>' +
+      "<td class='num'>" + mxn(s.price) + '</td>' +
+      "<td class='num'>" + (usd === null ? '—' : mxn(usd) + ' USD') + '</td>' +
+      "<td class='num'><b>" + mxn(s.vm) + '</b></td>';
+    periods.forEach(function(p){
+      var v = (s.periods && s.periods[p] !== undefined && s.periods[p] !== null) ? s.periods[p] : null;
+      h += "<td class='num " + ((v === null || v >= 0) ? 'pos' : 'neg') + "'>" + (v === null ? '—' : pct(v)) + '</td>';
+    });
+    h += '</tr>';
+  });
+  if (!STOCKS.length) h += "<tr><td colspan='10' style='color:var(--muted)'>Sin datos</td></tr>";
+  b.innerHTML = h;
 }
 function renderDonut(){
   var box = document.getElementById('donutBox');
@@ -1089,6 +1318,7 @@ function switchView(name){
   document.querySelectorAll('nav.tabs button').forEach(function(b){ b.classList.toggle('active', b.dataset.view === name); });
   document.getElementById('view-resumen').classList.toggle('active', name === 'resumen');
   document.getElementById('view-operaciones').classList.toggle('active', name === 'operaciones');
+  document.getElementById('view-config').classList.toggle('active', name === 'config');
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 document.querySelectorAll('nav.tabs button').forEach(function(b){ b.addEventListener('click', function(){ switchView(b.dataset.view); }); });
@@ -1132,8 +1362,14 @@ function renderEmisora(){
   var vendidos = ventas.reduce(function(a, o){ return a + o[3]; }, 0);
   var impC = compras.reduce(function(a, o){ return a + o[5]; }, 0);
   var impV = ventas.reduce(function(a, o){ return a + o[5]; }, 0);
-  var ganancia = impV - impC;
-  var ganPct = impC > 0 ? (ganancia / impC * 100) : null;
+  // Ganancia realizada = ventas netas − costo de lo vendido
+  // (costo prom. de compra × títulos vendidos). Antes se restaba TODO lo
+  // comprado, lo que daba pérdidas enormes cuando aún quedan títulos
+  // (NVDA: 22 comprados, 14 vendidos → -$20,181 en vez de +$5,172).
+  var costoProm = comprados > 0 ? impC / comprados : 0;
+  var costoVendido = costoProm * vendidos;
+  var ganancia = impV - costoVendido;
+  var ganPct = costoVendido > 0 ? (ganancia / costoVendido * 100) : null;
   document.getElementById('sComprados').textContent = comprados;
   document.getElementById('sVendidos').textContent = vendidos;
   document.getElementById('sPosicion').textContent = (comprados - vendidos) + ' acc.';
@@ -1243,6 +1479,7 @@ function loadAll(){
   renderKpis();
   renderHeat();
   renderPositions();
+  renderMatrix();
   renderDonut();
   renderFx();
   renderCash();
@@ -1266,35 +1503,24 @@ function syncFinnhubInputs(){
   var key = getFinnhubKey();
   var has = !!key;
   var a = document.getElementById('finnhubInput');
-  var b = document.getElementById('finnhubInput2');
   if (a) { a.value = ''; a.style.display = has ? 'none' : ''; }
-  if (b) { b.value = ''; b.style.display = has ? 'none' : ''; }
   var l1 = document.getElementById('finnhubLabel');
-  var l2 = document.getElementById('finnhubLabel2');
   var s1 = document.getElementById('saveFinnhubBtn');
-  var s2 = document.getElementById('saveFinnhubBtn2');
   var c1 = document.getElementById('changeFinnhubBtn');
-  var c2 = document.getElementById('changeFinnhubBtn2');
-  var r2 = document.getElementById('removeFinnhubBtn2');
+  var r1 = document.getElementById('removeFinnhubBtn');
   if (l1) l1.style.display = has ? 'none' : '';
   if (s1) s1.style.display = has ? 'none' : '';
   if (c1) c1.style.display = has ? '' : 'none';
-  if (l2) l2.style.display = has ? 'none' : '';
-  if (s2) s2.style.display = has ? 'none' : '';
-  if (c2) c2.style.display = has ? '' : 'none';
-  if (r2) r2.style.display = has ? '' : 'none';
+  if (r1) r1.style.display = has ? '' : 'none';
   var hint = has ? 'Llave guardada en este navegador.' : '';
   var h1 = document.getElementById('finnhubSavedHint');
-  var h2 = document.getElementById('finnhubHint2');
   if (h1) h1.textContent = hint;
-  if (h2) h2.textContent = hint;
 }
 function editFinnhubKey(){
-  ['finnhubLabel','finnhubInput','saveFinnhubBtn','finnhubLabel2','finnhubInput2','saveFinnhubBtn2'].forEach(function(id){
+  ['finnhubLabel','finnhubInput','saveFinnhubBtn'].forEach(function(id){
     var el = document.getElementById(id); if (el) el.style.display = '';
   });
   var c1 = document.getElementById('changeFinnhubBtn'); if (c1) c1.style.display = 'none';
-  var c2 = document.getElementById('changeFinnhubBtn2'); if (c2) c2.style.display = 'none';
   var a = document.getElementById('finnhubInput'); if (a){ a.value = ''; a.focus(); }
 }
 function saveFinnhubKey(fromInputId){
@@ -1306,10 +1532,8 @@ function saveFinnhubKey(fromInputId){
   if (STOCKS.length) refreshLivePrices();
 }
 document.getElementById('saveFinnhubBtn').addEventListener('click', function(){ saveFinnhubKey('finnhubInput'); });
-document.getElementById('saveFinnhubBtn2').addEventListener('click', function(){ saveFinnhubKey('finnhubInput2'); });
 document.getElementById('changeFinnhubBtn').addEventListener('click', editFinnhubKey);
-document.getElementById('changeFinnhubBtn2').addEventListener('click', editFinnhubKey);
-document.getElementById('removeFinnhubBtn2').addEventListener('click', function(){
+document.getElementById('removeFinnhubBtn').addEventListener('click', function(){
   try { localStorage.removeItem(FINNHUB_KEY); } catch (e){}
   syncFinnhubInputs();
   setStatus('Llave de Finnhub eliminada. La app usa los precios de tu hoja.');
@@ -1351,6 +1575,8 @@ document.getElementById('logoutBtn').addEventListener('click', function(){
   }
   syncFinnhubInputs();
   loadAll();
+  // Sin hoja guardada, la primera pantalla es Configuración (ahí se conecta).
+  if (!saved) switchView('config');
   // Reconexión silenciosa al recargar: si ya conectaste antes y sigues con
   // sesión en Google, la app entra sola sin pedirte nada. Si no se puede,
   // queda el botón de «Conectar con Google» como siempre.
