@@ -188,7 +188,7 @@ html[data-hatch-size="watch"] body,html[data-hatch-size="watch_round"] body{back
     <p class="sub" style="margin:8px 0 0"><b>En el celular:</b> ábrelo en Chrome, no dentro de Muse, WhatsApp u otra app: Google no permite iniciar sesión dentro del visor de otras apps. En el visor toca ⋮ y elige «Abrir en Chrome».</p>
 
     <h2 style="margin-top:18px">Precios en vivo (opcional)</h2>
-    <p class="sub">Gratis en <a href="https://finnhub.io/register" target="_blank" rel="noopener">finnhub.io/register</a>: crea tu cuenta y copia tu API Key. Sirve para traer cotizaciones en vivo; 60 llamadas por minuto, suficiente para ~22 emisoras al cargar. Es opcional: sin llave la app usa los precios de tu hoja. Tu llave solo se guarda en TU navegador, nunca sale de ahí ni se sube al repo.</p>
+    <p class="sub">Gratis en <a href="https://finnhub.io/register" target="_blank" rel="noopener">finnhub.io/register</a>: crea tu cuenta y copia tu API Key. Sirve para traer cotizaciones y el PER actual en vivo; 60 llamadas por minuto, suficiente para ~22 emisoras al cargar (2 llamadas por emisora: precio y PER). Es opcional: sin llave la app usa los precios de tu hoja. Tu llave solo se guarda en TU navegador, nunca sale de ahí ni se sube al repo.</p>
     <label id="finnhubLabel" for="finnhubInput" style="font-size:12px;font-weight:800;letter-spacing:.07em;color:var(--muted);text-transform:uppercase;display:block;margin-bottom:6px">API Key de Finnhub (opcional)</label>
     <input id="finnhubInput" type="password" placeholder="Pega aquí tu API Key de Finnhub" autocomplete="off" spellcheck="false" />
     <div class="btnrow" style="margin-top:10px">
@@ -384,6 +384,7 @@ const SHEET_ID_KEY = 'gbm_sheet_id';
 // consola. Sin llave, la app usa los precios de la hoja.
 const FINNHUB_KEY = 'gbm_finnhub_key';
 const FINNHUB_URL = 'https://finnhub.io/api/v1/quote';
+const FINNHUB_METRIC_URL = 'https://finnhub.io/api/v1/stock/metric';
 const FINNHUB_CONCURRENCY = 5;
 const FX_LABELS = ['Ayer', '1 semana', '1 mes', '3 meses', '6 meses', '1 año'];
 const DONUT_COLORS = ['#0e9f6e', '#2563eb', '#7c3aed', '#e11d48', '#d97706', '#94a3b8'];
@@ -616,7 +617,7 @@ function parseActivas(g){
         '1D': parsePct(row[12]), '1S': parsePct(row[13]), '1M': parsePct(row[14]),
         '3M': parsePct(row[15]), '6M': parsePct(row[16]), '1A': parsePct(row[17])
       },
-      live: false
+      live: false, livePer: null
     };
     // Valores de la hoja, guardados como respaldo: si la cotización en vivo
     // de esta emisora falla, se vuelve a estos sin tocar las demás.
@@ -661,13 +662,24 @@ function fxChangeForPeriod(){
 // Hoy = PER actual; 1 año = PER real de hace 1 año (tu hoja);
 // 1S/1M/3M/6M = estimado con el PER actual y el rendimiento del periodo
 // (PER_then ≈ PER_ahora / (1 + rendimiento), suponiendo ganancias estables).
+// PER actual efectivo: el de Finnhub (peTTM) cuando llegó en vivo;
+// si no (sin llave, BMV o fallo de la API), el de la hoja.
+function perActual(s){
+  if (s.livePer && s.livePer > 0) return s.livePer;
+  var v = VALUATION[s.em];
+  return (v && v.per > 0) ? v.per : null;
+}
+function perActualSource(s){
+  return (s.livePer && s.livePer > 0) ? 'Finnhub' : 'Hoja';
+}
 function perEnPeriodo(s){
   var v = VALUATION[s.em];
-  if (!v || !v.per) return null;
-  if (heatPeriod === '1D') return { val: v.per, est: false };
-  if (heatPeriod === '1A' && v.per1y) return { val: v.per1y, est: false };
+  var base = perActual(s);
+  if (!base) return null;
+  if (heatPeriod === '1D') return { val: base, est: false };
+  if (heatPeriod === '1A' && v && v.per1y) return { val: v.per1y, est: false };
   var r = (s.periods && s.periods[heatPeriod]) || 0;
-  return { val: v.per / (1 + r / 100), est: true };
+  return { val: base / (1 + r / 100), est: true };
 }
 // Órdenes!A1:L300: A Fecha, B Hora, C Emisora, D Tipo, E Títulos, F Precio,
 // G Importe, H Comisión, I Monto Comisión, J ID Orden, K Contrato, L Estatus.
@@ -778,6 +790,7 @@ function renderPriceSource(){
 function restoreSheetPrices(){
   STOCKS.forEach(function(s){
     s.live = false;
+    s.livePer = null;
     s.price = s.sheetPrice; s.vm = s.sheetVm; s.pl = s.sheetPl;
     s.rend = s.sheetRend; s.pond = s.sheetPond;
   });
@@ -788,6 +801,17 @@ function restoreSheetPrices(){
   PRICE_SOURCE = { mode: 'hoja', time: null, live: 0, total: STOCKS.length };
   renderPriceSource();
   renderKpis(); renderHeat(); renderPositions(); renderDonut(); renderWidget();
+}
+// GET JSON con timeout; null si falla, no es 2xx o no es JSON.
+async function fetchJson(url, ms){
+  try {
+    var ctrl = new AbortController();
+    var timer = setTimeout(function(){ ctrl.abort(); }, ms || 10000);
+    var res = await fetch(url, { signal: ctrl.signal });
+    clearTimeout(timer);
+    if (!res.ok) return null;
+    return await res.json();
+  } catch (e){ return null; }
 }
 async function fetchLiveQuotes(){
   var key = getFinnhubKey();
@@ -803,40 +827,48 @@ async function fetchLiveQuotes(){
       var st = STOCKS[idx];
       var m = finnhubSymbol(st);
       if (!m.symbol || (!m.isBmv && !fx)){ results[idx] = { ok: false }; continue; }
-      try {
-        var ctrl = new AbortController();
-        var timer = setTimeout(function(){ ctrl.abort(); }, 10000);
-        var res = await fetch(FINNHUB_URL + '?symbol=' + encodeURIComponent(m.symbol) + '&token=' + encodeURIComponent(key), { signal: ctrl.signal });
-        clearTimeout(timer);
-        if (!res.ok){ results[idx] = { ok: false }; continue; }
-        var q = await res.json();
-        var c = parseNum(q && q.c);
-        if (!c || c <= 0){ results[idx] = { ok: false }; continue; }
+      var r = { ok: false };
+      var q = await fetchJson(FINNHUB_URL + '?symbol=' + encodeURIComponent(m.symbol) + '&token=' + encodeURIComponent(key));
+      var c = parseNum(q && q.c);
+      if (c && c > 0){
         // Regla de moneda de la hoja: EE. UU. cotiza en USD (× USD/MXN);
         // BMV cotiza directo en MXN.
-        var priceMXN = m.isBmv ? c : c * fx;
-        results[idx] = { ok: true, priceMXN: priceMXN, t: (q && q.t) ? q.t : null };
-      } catch (e){
-        results[idx] = { ok: false };
+        r.ok = true;
+        r.priceMXN = m.isBmv ? c : c * fx;
+        r.t = (q && q.t) ? q.t : null;
       }
+      // PER actual de Finnhub (peTTM, últimos 12 meses). Solo EE. UU.: el plan
+      // gratis no cubre BMV; esas emisoras y cualquier fallo conservan el PER
+      // de la hoja. El PER histórico y el diagnóstico siguen siendo de la hoja.
+      if (!m.isBmv){
+        var mq = await fetchJson(FINNHUB_METRIC_URL + '?symbol=' + encodeURIComponent(m.symbol) + '&metric=all&token=' + encodeURIComponent(key));
+        var pe = parseNum(mq && mq.metric && mq.metric.peTTM);
+        if (pe && pe > 0) r.livePer = pe;
+      }
+      results[idx] = r;
     }
   }
   var workers = [];
   for (var w = 0; w < Math.min(FINNHUB_CONCURRENCY, STOCKS.length); w++) workers.push(worker());
   await Promise.all(workers);
-  var liveCount = 0, latestT = null;
+  var liveCount = 0, latestT = null, perCount = 0;
   results.forEach(function(r, i){
+    var st = STOCKS[i];
+    if (r && r.livePer){ st.livePer = r.livePer; perCount++; }
     if (!r || !r.ok) return;
     liveCount++;
     if (r.t && (!latestT || r.t > latestT)) latestT = r.t;
-    var st = STOCKS[i];
     st.live = true;
     st.price = r.priceMXN;
     st.vm = st.tit * r.priceMXN;
     st.pl = st.vm - st.invested;
     st.rend = st.invested ? st.pl / st.invested * 100 : 0;
   });
-  if (liveCount === 0) return false;
+  if (liveCount === 0){
+    // Sin precios en vivo pero con PER en vivo: actualiza las tarjetas igual.
+    if (perCount > 0) renderHeat();
+    return perCount > 0;
+  }
   TOT = 0;
   STOCKS.forEach(function(s){ TOT += s.vm; });
   STOCKS.forEach(function(s){ s.pond = TOT ? s.vm / TOT * 100 : 0; });
@@ -890,8 +922,8 @@ function renderHeat(){
   }
   STOCKS.forEach(function(s, i){
     var v = (s.periods && s.periods[heatPeriod] !== undefined && s.periods[heatPeriod] !== null) ? s.periods[heatPeriod] : s.rend;
-    var pv = VALUATION[s.em] || null;
-    var perBit = (pv && pv.per > 0) ? ' · PER ' + pv.per.toFixed(1) : '';
+    var pa = perActual(s);
+    var perBit = pa ? ' · PER ' + pa.toFixed(1) : '';
     // Valor de mercado en dólares (solo aplica a emisoras en USD; las de BMV ya están en MXN).
     var usdBit = '';
     if (KPI.fx && !/^BMV:/i.test(s.tk || '')) usdBit = ' · ' + mxn(s.vm / KPI.fx) + ' USD';
@@ -928,7 +960,7 @@ function renderDetail(){
    "<div><small>Rendimiento " + HEAT_LABELS[heatPeriod] + " (MXN)</small><b class='mono " + (mxnRet >= 0 ? 'pos' : 'neg') + "'>" + pct(mxnRet) + '</b></div>' +
    "<div><small>USD/MXN " + HEAT_LABELS[heatPeriod] + "</small><b class='mono " + ((fxChg === null || fxChg >= 0) ? 'pos' : 'neg') + "'>" + (fxChg === null ? '—' : pct(fxChg)) + '</b></div>' +
    "<div><small>Rendimiento " + HEAT_LABELS[heatPeriod] + " (USD)</small><b class='mono " + ((usdRet === null || usdRet >= 0) ? 'pos' : 'neg') + "'>" + (usdRet === null ? '—' : pct(usdRet)) + '</b></div>' +
-   "<div><small>PER actual</small><b class='mono'>" + (v ? perTxt(v.per) : '—') + '</b></div>' +
+   "<div><small>PER actual · " + perActualSource(s) + "</small><b class='mono'>" + perTxt(perActual(s)) + '</b></div>' +
    "<div><small>PER " + HEAT_LABELS[heatPeriod] + (pp && pp.est ? ' (est.)' : '') + "</small><b class='mono'>" + (pp ? perTxt(pp.val) : '—') + '</b></div>' +
    (v && v.diag ? "<div><small>Valuación</small><b>" + v.diag + '</b></div>' : '') +
    '</div>';
