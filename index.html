@@ -390,6 +390,7 @@ var NETO_APORTADO = 0;
 var selected = '';
 var tokenClient = null;
 var accessToken = null;
+var silentAuthAttempt = false; // true mientras se intenta entrar sin mostrar nada
 
 // ---- Parseo robusto (la API devuelve valores con formato) ----
 function parseNum(v){
@@ -479,8 +480,19 @@ function ensureTokenClient(){
     client_id: GOOGLE_CLIENT_ID,
     scope: SHEET_SCOPE,
     callback: function(resp){
-      if (resp && resp.access_token){ accessToken = resp.access_token; fetchSheet(); }
-      else { setStatus('No se pudo obtener el acceso de Google. Vuelve a intentarlo.', true); }
+      if (resp && resp.access_token){
+        silentAuthAttempt = false;
+        accessToken = resp.access_token;
+        try { localStorage.setItem('gbm_connected', '1'); } catch (e){}
+        fetchSheet();
+      } else if (silentAuthAttempt){
+        // El intento silencioso falló (sin sesión de Google o sin permiso previo):
+        // no es un error, solo queda el botón de conectar.
+        silentAuthAttempt = false;
+        showLoginPanel();
+      } else {
+        setStatus('No se pudo obtener el acceso de Google. Vuelve a intentarlo.', true);
+      }
     }
   });
   return true;
@@ -488,6 +500,14 @@ function ensureTokenClient(){
 function requestAccess(forceConsent){
   if (!ensureTokenClient()) return;
   tokenClient.requestAccessToken(forceConsent ? { prompt: 'consent' } : { prompt: '' });
+}
+// Intenta entrar sin mostrar nada (solo funciona si ya conectaste antes y
+// sigues con sesión en Google). Si no se puede, queda el botón de conectar.
+function requestSilentAccess(){
+  if (!ensureTokenClient()) return;
+  silentAuthAttempt = true;
+  try { tokenClient.requestAccessToken({ prompt: 'none' }); }
+  catch (e){ silentAuthAttempt = false; showLoginPanel(); }
 }
 async function fetchSheet(){
   if (!accessToken){ setStatus('Conecta con Google para leer tu hoja.', true); return; }
@@ -500,8 +520,14 @@ async function fetchSheet(){
     var res = await fetch(url, { headers: { Authorization: 'Bearer ' + accessToken } });
     if (res.status === 401){
       accessToken = null;
-      setStatus('Tu sesión de Google expiró. Vuelve a pulsar «Conectar con Google».', true);
-      showLoginPanel();
+      if (!silentAuthAttempt){
+        // La sesión expiró: intentar renovarla sin pedirte nada antes de mostrar el botón.
+        setStatus('Renovando tu sesión de Google…');
+        requestSilentAccess();
+      } else {
+        setStatus('Tu sesión de Google expiró. Vuelve a pulsar «Conectar con Google».', true);
+        showLoginPanel();
+      }
       return;
     }
     if (res.status === 404){ setStatus('No se encontró esa hoja. Revisa el ID o la URL y que la hoja exista.', true); return; }
@@ -1191,6 +1217,7 @@ document.getElementById('logoutBtn').addEventListener('click', function(){
     try { google.accounts.oauth2.revoke(accessToken, function(){}); } catch (e){}
   }
   accessToken = null;
+  try { localStorage.removeItem('gbm_connected'); } catch (e){}
   showLoginPanel();
   setStatus('Sesión cerrada.');
 });
@@ -1204,6 +1231,21 @@ document.getElementById('logoutBtn').addEventListener('click', function(){
   }
   syncFinnhubInputs();
   loadAll();
+  // Reconexión silenciosa al recargar: si ya conectaste antes y sigues con
+  // sesión en Google, la app entra sola sin pedirte nada. Si no se puede,
+  // queda el botón de «Conectar con Google» como siempre.
+  if (saved){
+    var tries = 0;
+    var waitGis = setInterval(function(){
+      tries++;
+      if (gisReady()){
+        clearInterval(waitGis);
+        try { if (localStorage.getItem('gbm_connected') === '1') requestSilentAccess(); } catch (e){}
+      } else if (tries > 20){
+        clearInterval(waitGis);
+      }
+    }, 300);
+  }
 })();
 </script>
 </body>
