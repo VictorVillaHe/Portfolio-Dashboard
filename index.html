@@ -185,19 +185,21 @@ html[data-hatch-size="watch"] body,html[data-hatch-size="watch_round"] body{back
 
     <h2 style="margin-top:18px">Precios en vivo (opcional)</h2>
     <p class="sub">Gratis en <a href="https://finnhub.io/register" target="_blank" rel="noopener">finnhub.io/register</a>: crea tu cuenta y copia tu API Key. Sirve para traer cotizaciones en vivo; 60 llamadas por minuto, suficiente para ~22 emisoras al cargar. Es opcional: sin llave la app usa los precios de tu hoja. Tu llave solo se guarda en TU navegador, nunca sale de ahí ni se sube al repo.</p>
-    <label for="finnhubInput" style="font-size:12px;font-weight:800;letter-spacing:.07em;color:var(--muted);text-transform:uppercase;display:block;margin-bottom:6px">API Key de Finnhub (opcional)</label>
+    <label id="finnhubLabel" for="finnhubInput" style="font-size:12px;font-weight:800;letter-spacing:.07em;color:var(--muted);text-transform:uppercase;display:block;margin-bottom:6px">API Key de Finnhub (opcional)</label>
     <input id="finnhubInput" type="password" placeholder="Pega aquí tu API Key de Finnhub" autocomplete="off" spellcheck="false" />
     <div class="btnrow" style="margin-top:10px">
       <button class="btn" id="saveFinnhubBtn" type="button">Guardar llave</button>
+      <button class="btn" id="changeFinnhubBtn" type="button" style="display:none">Cambiar llave</button>
       <span class="sub" id="finnhubSavedHint" style="margin:0"></span>
     </div>
   </section>
 
   <div id="dashboard" class="hidden">
   <div class="card" id="finnhubSettings" style="margin-top:12px;padding:10px 14px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-    <label for="finnhubInput2" style="font-size:12px;font-weight:800;letter-spacing:.06em;color:var(--muted);text-transform:uppercase">Finnhub (opcional)</label>
+    <label id="finnhubLabel2" for="finnhubInput2" style="font-size:12px;font-weight:800;letter-spacing:.06em;color:var(--muted);text-transform:uppercase">Finnhub (opcional)</label>
     <input id="finnhubInput2" type="password" placeholder="API Key de Finnhub" autocomplete="off" spellcheck="false" style="flex:1;min-width:180px;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:10px;padding:8px 10px;font-size:14px" />
     <button class="btn" id="saveFinnhubBtn2" type="button">Guardar llave</button>
+    <button class="btn" id="changeFinnhubBtn2" type="button" style="display:none">Cambiar llave</button>
     <button class="btn" id="removeFinnhubBtn2" type="button">Quitar llave</button>
     <span class="sub" id="finnhubHint2" style="margin:0"></span>
   </div>
@@ -1120,17 +1122,42 @@ document.getElementById('connectBtn').addEventListener('click', function(){
   requestAccess(false);
 });
 // Llave de Finnhub (opcional): vive solo en este navegador.
+// Cuando ya hay una llave guardada, los campos se ocultan y solo se muestra
+// el estado con «Cambiar llave» / «Quitar llave»: la llave nunca se muestra.
 function syncFinnhubInputs(){
   var key = getFinnhubKey();
+  var has = !!key;
   var a = document.getElementById('finnhubInput');
   var b = document.getElementById('finnhubInput2');
-  if (a) a.value = key;
-  if (b) b.value = key;
-  var hint = key ? 'Llave guardada en este navegador.' : '';
+  if (a) { a.value = ''; a.style.display = has ? 'none' : ''; }
+  if (b) { b.value = ''; b.style.display = has ? 'none' : ''; }
+  var l1 = document.getElementById('finnhubLabel');
+  var l2 = document.getElementById('finnhubLabel2');
+  var s1 = document.getElementById('saveFinnhubBtn');
+  var s2 = document.getElementById('saveFinnhubBtn2');
+  var c1 = document.getElementById('changeFinnhubBtn');
+  var c2 = document.getElementById('changeFinnhubBtn2');
+  var r2 = document.getElementById('removeFinnhubBtn2');
+  if (l1) l1.style.display = has ? 'none' : '';
+  if (s1) s1.style.display = has ? 'none' : '';
+  if (c1) c1.style.display = has ? '' : 'none';
+  if (l2) l2.style.display = has ? 'none' : '';
+  if (s2) s2.style.display = has ? 'none' : '';
+  if (c2) c2.style.display = has ? '' : 'none';
+  if (r2) r2.style.display = has ? '' : 'none';
+  var hint = has ? 'Llave guardada en este navegador.' : '';
   var h1 = document.getElementById('finnhubSavedHint');
   var h2 = document.getElementById('finnhubHint2');
   if (h1) h1.textContent = hint;
   if (h2) h2.textContent = hint;
+}
+function editFinnhubKey(){
+  ['finnhubLabel','finnhubInput','saveFinnhubBtn','finnhubLabel2','finnhubInput2','saveFinnhubBtn2'].forEach(function(id){
+    var el = document.getElementById(id); if (el) el.style.display = '';
+  });
+  var c1 = document.getElementById('changeFinnhubBtn'); if (c1) c1.style.display = 'none';
+  var c2 = document.getElementById('changeFinnhubBtn2'); if (c2) c2.style.display = 'none';
+  var a = document.getElementById('finnhubInput'); if (a){ a.value = ''; a.focus(); }
 }
 function saveFinnhubKey(fromInputId){
   var v = (document.getElementById(fromInputId).value || '').trim();
@@ -1142,6 +1169,8 @@ function saveFinnhubKey(fromInputId){
 }
 document.getElementById('saveFinnhubBtn').addEventListener('click', function(){ saveFinnhubKey('finnhubInput'); });
 document.getElementById('saveFinnhubBtn2').addEventListener('click', function(){ saveFinnhubKey('finnhubInput2'); });
+document.getElementById('changeFinnhubBtn').addEventListener('click', editFinnhubKey);
+document.getElementById('changeFinnhubBtn2').addEventListener('click', editFinnhubKey);
 document.getElementById('removeFinnhubBtn2').addEventListener('click', function(){
   try { localStorage.removeItem(FINNHUB_KEY); } catch (e){}
   syncFinnhubInputs();
