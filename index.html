@@ -372,7 +372,8 @@ const RANGES = [
   'Órdenes!A1:L300',
   'Movimientos de Efectivo!A1:F100',
   'Dividendos!A1:G13',
-  'Calc_Data!A1:T16'
+  'Calc_Data!A1:T16',
+  'Valuación y PER Histórico!A1:J30'
 ];
 const SHEET_SCOPE = 'https://www.googleapis.com/auth/spreadsheets.readonly';
 const SHEET_ID_KEY = 'gbm_sheet_id';
@@ -564,6 +565,7 @@ function rangeValues(vr, name){
 function applyData(vr){
   parseDashboard(rangeValues(vr, 'Dashboard'));
   parseActivas(rangeValues(vr, 'Acciones Activas'));
+  parseValuation(rangeValues(vr, 'Valuación y PER Histórico'));
   parseOrders(rangeValues(vr, 'Órdenes'));
   parseCash(rangeValues(vr, 'Movimientos de Efectivo'));
   parseDividends(rangeValues(vr, 'Dividendos'));
@@ -623,6 +625,38 @@ function parseActivas(g){
   }
   STOCKS.sort(function(a, b){ return b.vm - a.vm; });
   if (STOCKS.length) selected = STOCKS[0].em;
+}
+// Valuación y PER Histórico!A1:J30: A Emisora, B Ticker, C PER Actual,
+// D PER Hace 1 Año, E PER Hace 5 Años, F PER Hace 10 Años,
+// G Mediana Histórica 10A, H Desviación vs Mediana, I Earnings Yield, J Diagnóstico.
+var VALUATION = {};
+function parseValuation(g){
+  VALUATION = {};
+  for (var i = 1; i < g.length; i++){
+    var row = g[i] || [];
+    var em = (row[0] === undefined || row[0] === null) ? '' : String(row[0]).trim();
+    if (!em) continue;
+    VALUATION[em] = {
+      per: parseNum(row[2]), per1y: parseNum(row[3]),
+      per5y: parseNum(row[4]), per10y: parseNum(row[5]),
+      mediana: parseNum(row[6]), desv: parsePct(row[7]),
+      ey: parsePct(row[8]),
+      diag: (row[9] === undefined || row[9] === null) ? '' : String(row[9]).trim()
+    };
+  }
+}
+function perTxt(v){ return (v && v > 0) ? v.toFixed(1) : '—'; }
+// PER de la emisora en el periodo elegido del heatmap:
+// Hoy = PER actual; 1 año = PER real de hace 1 año (tu hoja);
+// 1S/1M/3M/6M = estimado con el PER actual y el rendimiento del periodo
+// (PER_then ≈ PER_ahora / (1 + rendimiento), suponiendo ganancias estables).
+function perEnPeriodo(s){
+  var v = VALUATION[s.em];
+  if (!v || !v.per) return null;
+  if (heatPeriod === '1D') return { val: v.per, est: false };
+  if (heatPeriod === '1A' && v.per1y) return { val: v.per1y, est: false };
+  var r = (s.periods && s.periods[heatPeriod]) || 0;
+  return { val: v.per / (1 + r / 100), est: true };
 }
 // Órdenes!A1:L300: A Fecha, B Hora, C Emisora, D Tipo, E Títulos, F Precio,
 // G Importe, H Comisión, I Monto Comisión, J ID Orden, K Contrato, L Estatus.
@@ -860,6 +894,8 @@ function renderDetail(){
   var s = null;
   STOCKS.forEach(function(x){ if (x.em === selected) s = x; });
   if (!s){ el.innerHTML = "<p class='sub' style='margin:0'>Sin datos</p>"; return; }
+  var v = VALUATION[s.em] || null;
+  var pp = perEnPeriodo(s);
   el.innerHTML =
    "<b style='font-size:16px'>" + s.em + ' — ' + s.tk + "</b> <span class='pill" + (s.alert.indexOf('Stop') >= 0 ? ' warn' : '') + "'>" + s.alert + '</span>' +
    "<div class='detail-grid' style='margin-top:10px'>" +
@@ -869,6 +905,9 @@ function renderDetail(){
    "<div><small>Rendimiento</small><b class='mono " + (s.rend >= 0 ? 'pos' : 'neg') + "'>" + pct(s.rend) + '</b></div>' +
    "<div><small>Ganancia / Pérdida</small><b class='mono " + (s.pl >= 0 ? 'pos' : 'neg') + "'>" + mxn(s.pl) + '</b></div>' +
    "<div><small>Rendimiento " + HEAT_LABELS[heatPeriod] + "</small><b class='mono " + (((s.periods && s.periods[heatPeriod]) || 0) >= 0 ? 'pos' : 'neg') + "'>" + pct((s.periods && s.periods[heatPeriod]) || 0) + '</b></div>' +
+   "<div><small>PER actual</small><b class='mono'>" + (v ? perTxt(v.per) : '—') + '</b></div>' +
+   "<div><small>PER " + HEAT_LABELS[heatPeriod] + (pp && pp.est ? ' (est.)' : '') + "</small><b class='mono'>" + (pp ? perTxt(pp.val) : '—') + '</b></div>' +
+   (v && v.diag ? "<div><small>Valuación</small><b>" + v.diag + '</b></div>' : '') +
    '</div>';
 }
 function renderPositions(){
@@ -992,12 +1031,12 @@ function renderWidget(){
 
 // ---- Pestañas ----
 function switchView(name){
-  document.querySelectorAll('.tabs button').forEach(function(b){ b.classList.toggle('active', b.dataset.view === name); });
+  document.querySelectorAll('nav.tabs button').forEach(function(b){ b.classList.toggle('active', b.dataset.view === name); });
   document.getElementById('view-resumen').classList.toggle('active', name === 'resumen');
   document.getElementById('view-operaciones').classList.toggle('active', name === 'operaciones');
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
-document.querySelectorAll('.tabs button').forEach(function(b){ b.addEventListener('click', function(){ switchView(b.dataset.view); }); });
+document.querySelectorAll('nav.tabs button').forEach(function(b){ b.addEventListener('click', function(){ switchView(b.dataset.view); }); });
 
 // ---- Operaciones (vista por emisora, calculada desde Órdenes) ----
 var EMISORAS = [];
