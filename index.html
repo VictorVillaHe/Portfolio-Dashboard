@@ -884,7 +884,7 @@ function renderHeat(){
     b.className = 'tile' + (i < 4 ? ' lg' : '') + (s.em === selected ? ' sel' : '');
     b.style.background = heatColor(v);
     b.setAttribute('aria-label', s.em + ' ' + HEAT_LABELS[heatPeriod] + ' ' + pct(v));
-    b.innerHTML = '<span><b>' + s.tk + '</b><br><span>' + s.em + '</span></span><span><em>' + pct(v) + '</em></span>';
+    b.innerHTML = '<span><b>' + s.em + '</b><br><span>' + mxn(s.price) + '</span></span><span><em>' + pct(v) + '</em></span>';
     b.onclick = function(){ selected = s.em; renderHeat(); renderDetail(); };
     h.appendChild(b);
   });
@@ -898,7 +898,7 @@ function renderDetail(){
   var v = VALUATION[s.em] || null;
   var pp = perEnPeriodo(s);
   el.innerHTML =
-   "<b style='font-size:16px'>" + s.em + ' — ' + s.tk + "</b> <span class='pill" + (s.alert.indexOf('Stop') >= 0 ? ' warn' : '') + "'>" + s.alert + '</span>' +
+   "<b style='font-size:16px'>" + s.em + "</b> <span class='pill" + (s.alert.indexOf('Stop') >= 0 ? ' warn' : '') + "'>" + s.alert + '</span>' +
    "<div class='detail-grid' style='margin-top:10px'>" +
    '<div><small>Estrategia</small><b>' + s.strat + '</b></div>' +
    '<div><small>Alerta / Regla</small><b>' + s.alert + '</b></div>' +
@@ -922,7 +922,7 @@ function renderPositions(){
   STOCKS.forEach(function(s){
     var w = base ? (s.vm / base * 100).toFixed(1) + '%' : '—';
     var tr = document.createElement('tr');
-    tr.innerHTML = "<td><b>" + s.em + "</b><br><span style='color:var(--muted);font-size:12px'>" + s.tk + '</span></td>' +
+    tr.innerHTML = "<td><b>" + s.em + "</b><br><span style='color:var(--muted);font-size:12px'>" + s.strat + '</span></td>' +
     "<td class='num'>" + s.tit + "</td><td class='num'>" + mxn(s.avg) + "</td><td class='num'>" + mxn(s.price) + '</td>' +
     "<td class='num'><b>" + mxn(s.vm) + "</b></td><td class='num " + (s.pl >= 0 ? 'pos' : 'neg') + "'>" + mxn(s.pl) + '</td>' +
     "<td class='num " + (s.rend >= 0 ? 'pos' : 'neg') + "'>" + pct(s.rend) + "</td><td class='num'>" + w + '</td>' +
@@ -947,7 +947,7 @@ function renderDonut(){
   var restVal = 0;
   rest.forEach(function(s){ restVal += s.vm; });
   var segs = [];
-  top.forEach(function(s, i){ segs.push({ label: s.tk + ' · ' + (s.vm / total * 100).toFixed(1) + '% del total', val: s.vm, color: DONUT_COLORS[i] }); });
+  top.forEach(function(s, i){ segs.push({ label: s.em + ' · ' + (s.vm / total * 100).toFixed(1) + '% del total', val: s.vm, color: DONUT_COLORS[i] }); });
   if (restVal > 0) segs.push({ label: 'Otras ' + rest.length + ' · ' + (restVal / total * 100).toFixed(1) + '%', val: restVal, color: DONUT_COLORS[4] });
   if (liq > 0) segs.push({ label: 'Liquidez · ' + (liq / total * 100).toFixed(1) + '%', val: liq, color: DONUT_COLORS[5] });
   var svg = '<svg width="132" height="132" viewBox="0 0 42 42" role="img" aria-label="Distribución del portafolio">' +
@@ -1027,7 +1027,7 @@ function renderWidget(){
   document.getElementById('wGain').innerHTML = '<span class="' + (KPI.gain >= 0 ? 'pos' : 'neg') + '" style="font-weight:800">' + mxn(KPI.gain) + (gainPct === null ? '' : ' (' + (gainPct >= 0 ? '+' : '') + gainPct.toFixed(2) + '%)') + '</span> <span style="color:var(--muted)">ganancia neta</span>';
   var top = STOCKS.length ? STOCKS[0] : null;
   document.getElementById('wDetail').textContent = 'Acciones ' + mxn(KPI.stocks || TOT) + ' · Liquidez ' + mxn(KPI.cash) +
-    (KPI.fx ? ' · USD/MXN ' + mxn(KPI.fx) : '') + (top ? ' · Mayor posición: ' + top.tk + ' ' + mxn(top.vm) : '');
+    (KPI.fx ? ' · USD/MXN ' + mxn(KPI.fx) : '') + (top ? ' · Mayor posición: ' + top.em + ' ' + mxn(top.vm) : '');
 }
 
 // ---- Pestañas ----
