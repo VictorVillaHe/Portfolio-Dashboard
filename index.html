@@ -71,6 +71,7 @@ button,select,input{min-height:36px;font-family:inherit}
 .tile.sel{border-color:var(--ink)}
 .tile b{font-size:15px} .tile span{font-size:12px;opacity:.92} .tile em{font-style:normal;font-family:"IBM Plex Mono",monospace;font-weight:600;font-size:14px}
 .tile.lg{grid-column:span 2;min-height:86px}
+.srcbadge{font-style:normal;font-size:10px;font-weight:800;background:rgba(255,255,255,.28);border-radius:999px;padding:1px 6px;margin-left:2px;vertical-align:1px}
 .donut-wrap{display:flex;gap:14px;align-items:center}
 .legend{font-size:13px;display:grid;gap:7px}
 .legend i{width:10px;height:10px;border-radius:3px;display:inline-block;margin-right:7px}
@@ -223,7 +224,7 @@ html[data-hatch-size="watch"] body,html[data-hatch-size="watch_round"] body{back
   <div class="grid2">
     <section class="card">
       <h2>Heatmap de posiciones</h2>
-      <p class="sub">Color = rendimiento en pesos (MXN) por emisora en el periodo elegido (columnas de «Acciones Activas»). Toca una emisora para ver su detalle abajo.</p>
+      <p class="sub">Color = rendimiento en pesos (MXN) por emisora en el periodo elegido (columnas de «Acciones Activas»). La letra de cada tarjeta dice de dónde viene el precio: V en vivo, H de tu hoja. Toca una emisora para ver su detalle abajo.</p>
       <div class="tabs sm" id="heatPeriods">
         <button type="button" data-p="1D" class="active">Hoy</button>
         <button type="button" data-p="1S">1S</button>
@@ -369,12 +370,12 @@ const GOOGLE_CLIENT_ID = '38098172023-m9p9sdekp2r2cno9794k32p7gomu7arj.apps.goog
 // mismos datos; la vista por emisora se calcula aquí desde Órdenes.
 const RANGES = [
   'Dashboard!A1:K28',
-  'Acciones Activas!A1:R24',
+  'Acciones Activas!A1:R50',
   'Órdenes!A1:L300',
   'Movimientos de Efectivo!A1:F100',
-  'Dividendos!A1:G13',
+  'Dividendos!A1:G30',
   'Calc_Data!A1:T16',
-  'Valuación y PER Histórico!A1:J30'
+  'Valuación y PER Histórico!A1:J50'
 ];
 const SHEET_SCOPE = 'https://www.googleapis.com/auth/spreadsheets.readonly';
 const SHEET_ID_KEY = 'gbm_sheet_id';
@@ -557,7 +558,7 @@ async function fetchSheet(){
 }
 function rangeValues(vr, name){
   for (var i = 0; i < vr.length; i++){
-    // La API puede devolver el nombre entre comillas simples ('Acciones Activas'!A1:R24).
+    // La API puede devolver el nombre entre comillas simples ('Acciones Activas'!A1:R50).
     var r = (vr[i].range || '').replace(/^'/, '');
     if (r.indexOf(name) === 0) return vr[i].values || [];
   }
@@ -589,7 +590,7 @@ function parseDashboard(g){
   KPI.subs = { b4: cell(g, 3, 1), d4: cell(g, 3, 3), f4: cell(g, 3, 5), h4: cell(g, 3, 7) };
   SHEET_KPI = { total: KPI.total, stocks: KPI.stocks, cash: KPI.cash, gain: KPI.gain, fx: KPI.fx, subs: KPI.subs };
 }
-// Acciones Activas!A1:R24: A Emisora, B Ticker, C Títulos, D P. Prom. Compra,
+// Acciones Activas!A1:R50: A Emisora, B Ticker, C Títulos, D P. Prom. Compra,
 // E Total Invertido, F Precio Actual, G Valor de Mercado, H Gan./Pérd.,
 // I Rendimiento %, J Ponderación, K Alerta, L Estrategia/Contrato,
 // M Cambio Hoy %, N 1 Sem %, O 1 Mes %, P 3 Meses %, Q 6 Meses %, R 1 Año %.
@@ -627,7 +628,7 @@ function parseActivas(g){
   STOCKS.sort(function(a, b){ return b.vm - a.vm; });
   if (STOCKS.length) selected = STOCKS[0].em;
 }
-// Valuación y PER Histórico!A1:J30: A Emisora, B Ticker, C PER Actual,
+// Valuación y PER Histórico!A1:J50: A Emisora, B Ticker, C PER Actual,
 // D PER Hace 1 Año, E PER Hace 5 Años, F PER Hace 10 Años,
 // G Mediana Histórica 10A, H Desviación vs Mediana, I Earnings Yield, J Diagnóstico.
 var VALUATION = {};
@@ -708,7 +709,7 @@ function parseCash(g){
     if (tipo.toLowerCase().indexOf('transferencia interna') < 0) NETO_APORTADO += monto;
   }
 }
-// Dividendos!A1:G13: A Emisora, B Títulos, C Frecuencia, D Yield, E Div. anual
+// Dividendos!A1:G30: A Emisora, B Títulos, C Frecuencia, D Yield, E Div. anual
 // por acción, F Div. anual total, G Meses de pago. Total en fila 13 (F13).
 // D mezcla "%" y decimales: parsePct lo normaliza. B puede venir vacío: no se usa.
 function parseDividends(g){
@@ -889,11 +890,18 @@ function renderHeat(){
   }
   STOCKS.forEach(function(s, i){
     var v = (s.periods && s.periods[heatPeriod] !== undefined && s.periods[heatPeriod] !== null) ? s.periods[heatPeriod] : s.rend;
+    var pv = VALUATION[s.em] || null;
+    var perBit = (pv && pv.per > 0) ? ' · PER ' + pv.per.toFixed(1) : '';
+    // Valor de mercado en dólares (solo aplica a emisoras en USD; las de BMV ya están en MXN).
+    var usdBit = '';
+    if (KPI.fx && !/^BMV:/i.test(s.tk || '')) usdBit = ' · ' + mxn(s.vm / KPI.fx) + ' USD';
+    var srcBit = s.live ? 'V' : 'H';
+    var srcTitle = s.live ? 'Precio en vivo (Finnhub)' : 'Precio de tu hoja';
     var b = document.createElement('button');
     b.className = 'tile' + (i < 4 ? ' lg' : '') + (s.em === selected ? ' sel' : '');
     b.style.background = heatColor(v);
     b.setAttribute('aria-label', s.em + ' ' + HEAT_LABELS[heatPeriod] + ' ' + pct(v));
-    b.innerHTML = '<span><b>' + s.em + '</b><br><span>' + mxn(s.price) + '</span></span><span><em>' + pct(v) + '</em></span>';
+    b.innerHTML = '<span><b>' + s.em + ' <i class="srcbadge" title="' + srcTitle + '">' + srcBit + '</i></b><br><span>' + mxn(s.price) + perBit + '</span></span><span><em>' + pct(v) + usdBit + '</em></span>';
     b.onclick = function(){ selected = s.em; renderHeat(); renderDetail(); };
     h.appendChild(b);
   });
@@ -994,7 +1002,7 @@ function renderFx(){
     if (!ref) return;
     var v = (KPI.fx - ref) / ref * 100;
     var tr = document.createElement('tr');
-    tr.innerHTML = '<td>' + FX_LABELS[i] + "</td><td class='num'>" + mxn4(ref) + "</td><td class='num " + (v >= 0 ? 'pos' : 'neg') + '">' + pct(v) + '</td>';
+    tr.innerHTML = '<td>' + FX_LABELS[i] + "</td><td class='num'>" + mxn4(ref) + "</td><td class='num " + (v >= 0 ? 'pos' : 'neg') + "'>" + pct(v) + '</td>';
     body.appendChild(tr);
   });
 }
