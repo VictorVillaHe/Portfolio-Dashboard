@@ -5,7 +5,7 @@ Dashboard de portafolio de GBM (Grupo Bursátil Mexicano) que cada persona usa *
 ## Cómo funciona
 
 1. **Tu hoja es tu base de datos.** Es una copia de la hoja plantilla, que incluye el Apps Script que ya conoces: lee tus correos de GBM, registra tus órdenes y movimientos SPEI, calcula posiciones y promedios, y trae los precios con fórmulas `GOOGLEFINANCE`.
-2. **La app web solo lee tu hoja.** Al entrar con tu cuenta de Google, la app pide permiso únicamente para **leer** tu hoja (`spreadsheets.readonly`) y dibuja el Resumen (KPIs, heatmap, distribución, posiciones, efectivo, dividendos) y Operaciones (vista por emisora, gráfica por semana, historial completo).
+2. **La app web solo lee tu hoja.** Al entrar con tu cuenta de Google, la app pide permiso únicamente para **leer** tu hoja (`spreadsheets.readonly`) y dibuja el Resumen (KPIs, heatmap, matriz multitemporal, distribución, posiciones, efectivo, dividendos), Operaciones (vista por emisora, gráfica por semana, historial completo) y Configuración (conexión de la hoja, llave de Finnhub y sesión, al final). Al tocar una tarjeta del heatmap se abre la ficha de la emisora con su gráfica de precios, PER, dividendos y rango.
 3. **La app NUNCA lee tu Gmail.** El que lee tus correos es tu propio script, dentro de tu cuenta, como siempre lo ha hecho. La página web no tiene acceso a tu correo.
 
 ## Uso para una persona nueva (3 pasos)
@@ -41,16 +41,26 @@ Espera a la primera sincronización (o ejecútala a mano) y verifica que tu pest
 
 Si quieres cambiar de hoja, usa el botón **Cambiar hoja**. Para salir, **Cerrar sesión**.
 
+## Instalar la app en el celular (PWA)
+
+La app se puede instalar como una app más en el celular, con su icono en la pantalla de inicio y abriendo a pantalla completa (sin la barra del navegador):
+
+1. Abre el sitio en **Chrome** (Android) o **Safari** (iPhone).
+2. En Android: menú **⋮ → Instalar app** (o «Añadir a pantalla de inicio»). En iPhone: **Compartir → Añadir a pantalla de inicio**.
+3. Si Chrome dice «No se puede instalar esta app», recarga la página una vez (el manifest y el service worker deben cargarse primero) y vuelve a intentarlo.
+
+La instalación solo crea el acceso directo: los datos siguen viviendo en tu hoja y la app los pide en vivo con tu sesión de Google. El icono es un SVG (`icon.svg`); si prefieres PNGs, súbelos al repo y agrégalos al `manifest.json` (192 y 512 px).
+
 ## Precios en vivo (opcional)
 
-Por defecto la app usa los precios de tu hoja (fórmulas `GOOGLEFINANCE`). Si quieres cotizaciones en vivo en el Resumen, puedes agregar tu propia llave gratuita de Finnhub:
+Por defecto la app usa los precios de tu hoja (fórmulas `GOOGLEFINANCE`). Si quieres cotizaciones y PER actual en vivo en el Resumen, puedes agregar tu propia llave gratuita de Finnhub:
 
 1. Crea tu cuenta gratis en **https://finnhub.io/register** y copia tu API Key.
-2. En la pantalla inicial de la app, pégala en el campo **API Key de Finnhub (opcional)** y pulsa **Guardar llave**. También puedes cambiarla o quitarla después desde el ajuste «Finnhub (opcional)» arriba del Resumen.
+2. En la pestaña **Configuración** (al final del dashboard), pégala en el campo **API Key de Finnhub (opcional)** y pulsa **Guardar llave**. También puedes cambiarla o quitarla después desde ahí.
 3. Al cargar o pulsar **Actualizar datos**, la app pide la cotización en vivo de cada emisora activa y recalcula posiciones, KPIs, heatmap, distribución y widget. El distintivo **Precios** arriba del Resumen indica la fuente: **En vivo · HH:MM** (todas), **Mixto · HH:MM** (solo algunas) o **Hoja** (ninguna).
 
-- **Es opcional**: sin llave, la app funciona igual con los precios de tu hoja. La vista Operaciones (ganancia realizada, promedios, historial) siempre usa los importes históricos de Órdenes y no cambia con los precios en vivo.
-- **La llave vive solo en tu navegador** (localStorage). Nunca se sube al repositorio ni a ningún servidor de esta app: viaja únicamente de tu navegador a Finnhub cuando pide las cotizaciones. El plan gratuito de Finnhub permite 60 llamadas por minuto, suficiente para ~22 emisoras al cargar.
+- **Es opcional**: sin llave, la app funciona igual con los precios de tu hoja. La vista Operaciones (ganancia realizada, promedios, historial) siempre usa los importes históricos de Órdenes y no cambia con los precios en vivo. La ganancia realizada es ventas netas − costo de lo vendido (costo prom. × títulos vendidos), no de todo lo comprado.
+- **La llave vive solo en tu navegador** (localStorage). Nunca se sube al repositorio ni a ningún servidor de esta app: viaja únicamente de tu navegador a Finnhub cuando pide las cotizaciones y el PER actual (`/quote` y `/stock/metric`, ambos incluidos en el plan gratuito). El plan gratuito de Finnhub permite 60 llamadas por minuto, suficiente para ~22 emisoras al cargar (2 llamadas por emisora: precio y PER). Si la API no devuelve PER para una emisora (por ejemplo, las de BMV), la app usa el PER de tu hoja.
 - **Respaldo**: si una cotización falla (sin internet, llave inválida, límite excedido o símbolo no encontrado), esa emisora usa su precio de la hoja y el resto sigue funcionando.
 
 > No se probó Stooq como respaldo sin llave: la comprobación con `curl` no devolvió la cabecera `Access-Control-Allow-Origin` (solo la respuesta del proxy), así que el navegador bloquearía esa llamada. Por eso no se implementó.
@@ -77,7 +87,7 @@ Por defecto la app usa los precios de tu hoja (fórmulas `GOOGLEFINANCE`). Si qu
 
 - **Los precios vienen de tu hoja** (fórmulas `GOOGLEFINANCE`), no de ninguna API de bolsa. Tienen el retraso habitual de Google Finance (~15 min) y se actualizan cuando tu script sincroniza. Si guardaste tu llave de Finnhub, el Resumen usa cotizaciones en vivo (ver «Precios en vivo (opcional)»).
 - **La hoja se actualiza cada hora** por el trigger del script. Si acabas de operar, la app mostrará el movimiento en la siguiente sincronización.
-- **Ganancia realizada por emisora** = importe total de ventas − importe total de compras del historial completo de esa emisora (importes brutos, sin netear comisión). Es la misma definición de la app original.
+- **Ganancia realizada por emisora** = ventas netas − costo de lo vendido (costo prom. de compra × títulos vendidos). Es la misma definición de la app original.
 - **Precio neto**: compra = precio + comisión por título; venta = precio − comisión por título. Comisión GBM: 0.25 % del importe.
 - **Semana (YYWW)**: año de 2 dígitos + semana ISO de la fecha.
 - Si una sección no tiene datos (hoja nueva sin sincronizar), muestra "Sin datos" en vez de fallar.
