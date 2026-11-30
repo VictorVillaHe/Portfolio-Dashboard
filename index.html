@@ -223,7 +223,7 @@ html[data-hatch-size="watch"] body,html[data-hatch-size="watch_round"] body{back
   <div class="grid2">
     <section class="card">
       <h2>Heatmap de posiciones</h2>
-      <p class="sub">Color = rendimiento por emisora en el periodo elegido (columnas de «Acciones Activas»). Toca una emisora para ver su detalle abajo.</p>
+      <p class="sub">Color = rendimiento en pesos (MXN) por emisora en el periodo elegido (columnas de «Acciones Activas»). Toca una emisora para ver su detalle abajo.</p>
       <div class="tabs sm" id="heatPeriods">
         <button type="button" data-p="1D" class="active">Hoy</button>
         <button type="button" data-p="1S">1S</button>
@@ -647,6 +647,15 @@ function parseValuation(g){
   }
 }
 function perTxt(v){ return (v && v > 0) ? v.toFixed(1) : '—'; }
+// Cambio del dólar (USD/MXN) en el periodo elegido, desde Calc_Data
+// (FXHIST: 0 Ayer, 1: 1 semana, 2: 1 mes, 3: 3 meses, 4: 6 meses, 5: 1 año).
+var HEAT_FX_IDX = { '1D': 0, '1S': 1, '1M': 2, '3M': 3, '6M': 4, '1A': 5 };
+function fxChangeForPeriod(){
+  if (!KPI.fx || !FXHIST.length) return null;
+  var ref = FXHIST[HEAT_FX_IDX[heatPeriod]];
+  if (!ref) return null;
+  return (KPI.fx - ref) / ref * 100;
+}
 // PER de la emisora en el periodo elegido del heatmap:
 // Hoy = PER actual; 1 año = PER real de hace 1 año (tu hoja);
 // 1S/1M/3M/6M = estimado con el PER actual y el rendimiento del periodo
@@ -897,6 +906,9 @@ function renderDetail(){
   if (!s){ el.innerHTML = "<p class='sub' style='margin:0'>Sin datos</p>"; return; }
   var v = VALUATION[s.em] || null;
   var pp = perEnPeriodo(s);
+  var fxChg = fxChangeForPeriod();
+  var mxnRet = (s.periods && s.periods[heatPeriod]) || 0;
+  var usdRet = (fxChg === null) ? null : ((1 + mxnRet / 100) / (1 + fxChg / 100) - 1) * 100;
   el.innerHTML =
    "<b style='font-size:16px'>" + s.em + "</b> <span class='pill" + (s.alert.indexOf('Stop') >= 0 ? ' warn' : '') + "'>" + s.alert + '</span>' +
    "<div class='detail-grid' style='margin-top:10px'>" +
@@ -905,7 +917,9 @@ function renderDetail(){
    "<div><small>Ponderación</small><b class='mono'>" + pct(s.pond) + '</b></div>' +
    "<div><small>Rendimiento</small><b class='mono " + (s.rend >= 0 ? 'pos' : 'neg') + "'>" + pct(s.rend) + '</b></div>' +
    "<div><small>Ganancia / Pérdida</small><b class='mono " + (s.pl >= 0 ? 'pos' : 'neg') + "'>" + mxn(s.pl) + '</b></div>' +
-   "<div><small>Rendimiento " + HEAT_LABELS[heatPeriod] + "</small><b class='mono " + (((s.periods && s.periods[heatPeriod]) || 0) >= 0 ? 'pos' : 'neg') + "'>" + pct((s.periods && s.periods[heatPeriod]) || 0) + '</b></div>' +
+   "<div><small>Rendimiento " + HEAT_LABELS[heatPeriod] + " (MXN)</small><b class='mono " + (mxnRet >= 0 ? 'pos' : 'neg') + "'>" + pct(mxnRet) + '</b></div>' +
+   "<div><small>USD/MXN " + HEAT_LABELS[heatPeriod] + "</small><b class='mono " + ((fxChg === null || fxChg >= 0) ? 'pos' : 'neg') + "'>" + (fxChg === null ? '—' : pct(fxChg)) + '</b></div>' +
+   "<div><small>Rendimiento " + HEAT_LABELS[heatPeriod] + " (USD)</small><b class='mono " + ((usdRet === null || usdRet >= 0) ? 'pos' : 'neg') + "'>" + (usdRet === null ? '—' : pct(usdRet)) + '</b></div>' +
    "<div><small>PER actual</small><b class='mono'>" + (v ? perTxt(v.per) : '—') + '</b></div>' +
    "<div><small>PER " + HEAT_LABELS[heatPeriod] + (pp && pp.est ? ' (est.)' : '') + "</small><b class='mono'>" + (pp ? perTxt(pp.val) : '—') + '</b></div>' +
    (v && v.diag ? "<div><small>Valuación</small><b>" + v.diag + '</b></div>' : '') +
