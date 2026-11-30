@@ -92,6 +92,8 @@ th.num{text-align:right}
 .tabs button.active{background:var(--teal);color:#fff}
 .tabs button .cnt{font-size:11px;background:rgba(0,0,0,.12);padding:2px 7px;border-radius:999px;font-family:"IBM Plex Mono",monospace}
 .tabs button.active .cnt{background:rgba(255,255,255,.22)}
+.tabs.sm{margin-top:10px}
+.tabs.sm button{padding:6px 12px;font-size:13px}
 .view{display:none}.view.active{display:block}
 .op-head{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-top:18px}
 .op-head h2{font-size:22px;margin:0;letter-spacing:-.02em}
@@ -220,7 +222,15 @@ html[data-hatch-size="watch"] body,html[data-hatch-size="watch_round"] body{back
   <div class="grid2">
     <section class="card">
       <h2>Heatmap de posiciones</h2>
-      <p class="sub">Color = rendimiento por emisora (columna Rendimiento % de «Acciones Activas»). Toca una emisora para ver su detalle abajo.</p>
+      <p class="sub">Color = rendimiento por emisora en el periodo elegido (columnas de «Acciones Activas»). Toca una emisora para ver su detalle abajo.</p>
+      <div class="tabs sm" id="heatPeriods">
+        <button type="button" data-p="1D" class="active">Hoy</button>
+        <button type="button" data-p="1S">1S</button>
+        <button type="button" data-p="1M">1M</button>
+        <button type="button" data-p="3M">3M</button>
+        <button type="button" data-p="6M">6M</button>
+        <button type="button" data-p="1A">1A</button>
+      </div>
       <div class="heat" id="heat"></div>
       <div class="detail" id="detail"></div>
     </section>
@@ -358,7 +368,7 @@ const GOOGLE_CLIENT_ID = '38098172023-m9p9sdekp2r2cno9794k32p7gomu7arj.apps.goog
 // mismos datos; la vista por emisora se calcula aquí desde Órdenes.
 const RANGES = [
   'Dashboard!A1:K28',
-  'Acciones Activas!A1:L24',
+  'Acciones Activas!A1:R24',
   'Órdenes!A1:L300',
   'Movimientos de Efectivo!A1:F100',
   'Dividendos!A1:G13',
@@ -388,6 +398,8 @@ var SHEET_KPI = { total: 0, stocks: 0, cash: 0, gain: 0, fx: 0, subs: {} }; // K
 var PRICE_SOURCE = { mode: 'hoja', time: null, live: 0, total: 0 }; // mode: 'vivo' | 'mixto' | 'hoja'
 var NETO_APORTADO = 0;
 var selected = '';
+var heatPeriod = '1D'; // periodo del heatmap: 1D | 1S | 1M | 3M | 6M | 1A
+var HEAT_LABELS = { '1D': 'Hoy', '1S': '1 semana', '1M': '1 mes', '3M': '3 meses', '6M': '6 meses', '1A': '1 año' };
 var tokenClient = null;
 var accessToken = null;
 var silentAuthAttempt = false; // true mientras se intenta entrar sin mostrar nada
@@ -543,7 +555,7 @@ async function fetchSheet(){
 }
 function rangeValues(vr, name){
   for (var i = 0; i < vr.length; i++){
-    // La API puede devolver el nombre entre comillas simples ('Acciones Activas'!A1:L24).
+    // La API puede devolver el nombre entre comillas simples ('Acciones Activas'!A1:R24).
     var r = (vr[i].range || '').replace(/^'/, '');
     if (r.indexOf(name) === 0) return vr[i].values || [];
   }
@@ -574,9 +586,10 @@ function parseDashboard(g){
   KPI.subs = { b4: cell(g, 3, 1), d4: cell(g, 3, 3), f4: cell(g, 3, 5), h4: cell(g, 3, 7) };
   SHEET_KPI = { total: KPI.total, stocks: KPI.stocks, cash: KPI.cash, gain: KPI.gain, fx: KPI.fx, subs: KPI.subs };
 }
-// Acciones Activas!A1:L24: A Emisora, B Ticker, C Títulos, D P. Prom. Compra,
+// Acciones Activas!A1:R24: A Emisora, B Ticker, C Títulos, D P. Prom. Compra,
 // E Total Invertido, F Precio Actual, G Valor de Mercado, H Gan./Pérd.,
-// I Rendimiento %, J Ponderación, K Alerta, L Estrategia/Contrato.
+// I Rendimiento %, J Ponderación, K Alerta, L Estrategia/Contrato,
+// M Cambio Hoy %, N 1 Sem %, O 1 Mes %, P 3 Meses %, Q 6 Meses %, R 1 Año %.
 // Se excluye la fila "Liquidez en Efectivo" y las emisoras con 0 títulos.
 function parseActivas(g){
   STOCKS = [];
@@ -595,6 +608,10 @@ function parseActivas(g){
       pond: parsePct(row[9]),
       alert: (row[10] === undefined || row[10] === null) ? '' : String(row[10]).trim(),
       strat: (row[11] === undefined || row[11] === null) ? '' : String(row[11]).trim(),
+      periods: {
+        '1D': parsePct(row[12]), '1S': parsePct(row[13]), '1M': parsePct(row[14]),
+        '3M': parsePct(row[15]), '6M': parsePct(row[16]), '1A': parsePct(row[17])
+      },
       live: false
     };
     // Valores de la hoja, guardados como respaldo: si la cotización en vivo
@@ -827,11 +844,11 @@ function renderHeat(){
     return;
   }
   STOCKS.forEach(function(s, i){
-    var v = s.rend;
+    var v = (s.periods && s.periods[heatPeriod] !== undefined && s.periods[heatPeriod] !== null) ? s.periods[heatPeriod] : s.rend;
     var b = document.createElement('button');
     b.className = 'tile' + (i < 4 ? ' lg' : '') + (s.em === selected ? ' sel' : '');
     b.style.background = heatColor(v);
-    b.setAttribute('aria-label', s.em + ' ' + pct(v));
+    b.setAttribute('aria-label', s.em + ' ' + HEAT_LABELS[heatPeriod] + ' ' + pct(v));
     b.innerHTML = '<span><b>' + s.tk + '</b><br><span>' + s.em + '</span></span><span><em>' + pct(v) + '</em></span>';
     b.onclick = function(){ selected = s.em; renderHeat(); renderDetail(); };
     h.appendChild(b);
@@ -851,6 +868,7 @@ function renderDetail(){
    "<div><small>Ponderación</small><b class='mono'>" + pct(s.pond) + '</b></div>' +
    "<div><small>Rendimiento</small><b class='mono " + (s.rend >= 0 ? 'pos' : 'neg') + "'>" + pct(s.rend) + '</b></div>' +
    "<div><small>Ganancia / Pérdida</small><b class='mono " + (s.pl >= 0 ? 'pos' : 'neg') + "'>" + mxn(s.pl) + '</b></div>' +
+   "<div><small>Rendimiento " + HEAT_LABELS[heatPeriod] + "</small><b class='mono " + (((s.periods && s.periods[heatPeriod]) || 0) >= 0 ? 'pos' : 'neg') + "'>" + pct((s.periods && s.periods[heatPeriod]) || 0) + '</b></div>' +
    '</div>';
 }
 function renderPositions(){
@@ -1211,6 +1229,14 @@ document.getElementById('changeSheetBtn').addEventListener('click', function(){
 document.getElementById('refreshBtn').addEventListener('click', function(){
   if (accessToken) fetchSheet();
   else requestAccess(false);
+});
+// Selector de periodo del heatmap: Hoy / 1S / 1M / 3M / 6M / 1A.
+document.querySelectorAll('#heatPeriods button').forEach(function(btn){
+  btn.addEventListener('click', function(){
+    heatPeriod = btn.getAttribute('data-p');
+    document.querySelectorAll('#heatPeriods button').forEach(function(x){ x.classList.toggle('active', x === btn); });
+    renderHeat();
+  });
 });
 document.getElementById('logoutBtn').addEventListener('click', function(){
   if (accessToken && gisReady()){
